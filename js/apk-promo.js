@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const APK_URL = 'https://github.com/chriz-3656/streamflix/releases/download/v2.7.0/StreamFlix-v2.7.0.apk';
+  const DOWNLOAD_PAGE_URL = './download.html';
   const DISMISS_KEY = 'streamflix-apk-promo-dismissed-at';
   const DISMISS_COOLDOWN_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -62,13 +62,7 @@
 
     const actions = makeEl('div', 'apk-promo-actions');
     const dlLink = makeEl('a', 'apk-btn-primary', 'Download APK');
-    dlLink.href = APK_URL;
-    dlLink.setAttribute('data-dl-track', 'StreamFlix-v2.7.0.apk');
-    dlLink.target = '_blank';
-    dlLink.rel = 'noopener noreferrer';
-
-    const moreLink = makeEl('a', 'apk-btn-secondary', 'All Apps');
-    moreLink.href = './download.html';
+    dlLink.href = DOWNLOAD_PAGE_URL;
 
     const closeBtn = makeEl('button', 'apk-promo-close');
     closeBtn.type = 'button';
@@ -76,7 +70,7 @@
     closeBtn.appendChild(makeEl('i', 'fas fa-times'));
     closeBtn.addEventListener('click', onDismiss);
 
-    actions.append(dlLink, moreLink, closeBtn);
+    actions.append(dlLink, closeBtn);
     wrap.append(iconWrap, textWrap, actions);
     return wrap;
   }
