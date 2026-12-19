@@ -59,6 +59,7 @@ jobs:
     steps:
       - name: Check signing secrets
         id: check_secrets
+        working-directory: .
         shell: bash
         run: |
           if [[ -n "$ANDROID_KEYSTORE_BASE64" && -n "$ANDROID_KEYSTORE_PASSWORD" && -n "$ANDROID_KEY_ALIAS" && -n "$ANDROID_KEY_PASSWORD" ]]; then
