@@ -11,7 +11,7 @@
       date: '2026-12-19',
       tag: 'Latest',
       items: [
-        'Added curated Italy IPTV playlist (68 channels) with #EXTVLCOPT support.',
+        'Italy (Live) switched to IPTV-org (376 channels, ~76% live HLS); uploaded list preserved as Italy (Curated).',
         'Redesigned fast, lightweight dark UI — instant load, no blocking splash screen.',
         'Wired Favorites, Recent, and Player Settings modal (auto-skip, relay mode, cache clear).',
         'Fixed EXTINF quoted-comma parsing and jmp2.uk redirects for Global & India.',

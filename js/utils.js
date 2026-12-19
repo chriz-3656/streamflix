@@ -31,8 +31,14 @@
     },
     italy: {
       label: 'Italy',
+      url: 'https://iptv-org.github.io/iptv/countries/it.m3u',
+      badge: 'Live',
+      allowAnyHttp: false
+    },
+    italy_curated: {
+      label: 'Italy (Curated)',
       url: './playlists/iptvitaly.m3u',
-      badge: 'Curated',
+      badge: 'Uploaded',
       allowAnyHttp: true
     }
   };

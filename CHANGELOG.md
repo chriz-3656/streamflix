@@ -5,7 +5,7 @@ All notable changes to **StreamFlix** are documented in this file.
 ## [2.6.0] - 2026-12-19
 
 ### Added
-- **Italy IPTV Playlist**: Added curated `playlists/iptvitaly.m3u` with `#EXTVLCOPT` header parsing and support for extensionless relinker URLs (Rai, Mediaset, Sky, Discovery, Radio TV, and more).
+- **Italy IPTV Playlists**: Switched **Italy (Live)** to `https://iptv-org.github.io/iptv/countries/it.m3u` (376 channels, ~76% live HLS) while preserving the uploaded 68-channel `playlists/iptvitaly.m3u` as **Italy (Curated)** with `#EXTVLCOPT` parsing and extensionless relinker URL support.
 - **Shared Utility Module (`js/utils.js`)**: Centralized M3U parsing, HTML escaping, URL sanitization, TTL-aware `localStorage` caching, favorites, recently watched, and player settings.
 - **Working Quick Actions in Player**: Wired up **Favorites**, **Recent**, and a **Player Settings** modal (auto-skip toggle, live status probing toggle, relay mode selector, and cache clear).
 - **Inline Favorite Buttons**: Star/heart channels directly from homepage cards or the player overlay.
