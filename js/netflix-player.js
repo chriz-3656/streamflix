@@ -1,1844 +1,1186 @@
-class NetflixIPTVPlayer {
+(function () {
+  'use strict';
+
+  const U = window.StreamFlixUtils;
+
+  class NetflixIPTVPlayer {
     constructor() {
-        this.channels = [];
-        this.filteredChannels = [];
-        this.currentChannelIndex = -1;
-        this.isPlaying = false;
-        this.isMuted = false;
-        this.currentHls = null; // Current HLS.js instance
-        this.channelLoadToken = 0;
-        this.channelStartedAt = null;
-        this.programTicker = null;
-        this.currentSidebarChannel = null;
-        this.sidebarChannelsView = [];
-        this.sidebarVisibleCount = 0;
-        this.sidebarPageSize = 0;
-        this.sidebarChunkSize = 10;
-        this.sidebarSearchTerm = '';
-        this.pendingRequestedChannel = null;
-        this.isNowPlayingCollapsed = false;
-        this.controlsHideTimer = null;
-        this.controlsHideDelay = 5000;
-        this.maxNetworkRetries = 1;
-        this.channelStatusCacheKey = 'streamflix-channel-status-v1';
-        this.channelStatusTtlMs = 10 * 60 * 1000;
-        this.channelStatusCache = this.loadChannelStatusCache();
-        this.statusProbeQueue = [];
-        this.statusProbeInFlight = new Set();
-        this.statusProbeWorkers = 0;
-        this.maxStatusProbeWorkers = 3;
-        this.relayEnabled = false;
-        this.relayEndpoint = this.resolveRelayEndpoint();
-        this.relayHealthEndpoint = this.resolveRelayHealthEndpoint(this.relayEndpoint);
-        this.defaultPlaylistType = this.resolveDefaultPlaylistType();
-        this.activePlaylistType = this.defaultPlaylistType;
-        this.playlists = {
-            india: 'https://iptv-org.github.io/iptv/countries/in.m3u',
-            global: 'https://iptv-org.github.io/iptv/index.m3u'
-        };
-        
-        this.initializeElements();
-        
-        // Only proceed with initialization if we have the essential elements
-        if (this.videoPlayer) {
-            this.bindEvents();
-            this.initializeSplashScreen();
-            this.initializeMobileFeatures();
-            this.setupOverlayVisibilityControls();
-            this.detectRelaySupport();
-            this.loadPlaylist(this.defaultPlaylistType);
-            this.setupUIEffects();
-            this.setupPlayerSidebar(); // Setup sidebar functionality
-            
-            // Check for channel parameter in URL
-            this.checkUrlParameters();
-        } else {
-            console.log('⚠️ Essential player elements not found - skipping player initialization');
-        }
+      this.settings = U.loadSettings();
+      this.channels = [];
+      this.filteredChannels = [];
+      this.currentChannelIndex = -1;
+      this.currentChannel = null;
+      this.sidebarMode = 'all'; // 'all' | 'favorites' | 'recent'
+      this.isPlaying = false;
+      this.isMuted = false;
+      this.isYoutubeMode = false;
+      this.currentHls = null;
+      this.channelLoadToken = 0;
+      this.autoSkipTimer = null;
+      this.channelStartedAt = null;
+      this.programTicker = null;
+      this.sidebarChannelsView = [];
+      this.sidebarVisibleCount = 0;
+      this.sidebarChunkSize = 20;
+      this.sidebarSearchTerm = '';
+      this.pendingRequestedChannel = null;
+      this.controlsHideTimer = null;
+      this.controlsHideDelay = 4500;
+      this.maxNetworkRetries = 1;
+      this.channelStatusCache = U.loadStatusCache();
+      this.statusProbeQueue = [];
+      this.statusProbeInFlight = new Set();
+      this.statusProbeWorkers = 0;
+      this.maxStatusProbeWorkers = 3;
+      this.relayEnabled = false;
+      this.relayEndpoint = U.resolveRelayEndpoint();
+      this.relayHealthEndpoint = U.resolveRelayHealthEndpoint(this.relayEndpoint);
+      this.activePlaylistType = this.resolveDefaultPlaylistType();
+
+      this.initializeElements();
+      if (!this.videoPlayer) return;
+
+      this.bindEvents();
+      this.initializeMobileFeatures();
+      this.setControlsOverlayVisible(true, true);
+      this.captureUrlParameters();
+      this.init();
     }
 
-    checkUrlParameters() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const channelId = urlParams.get('channel');
-        const streamUrl = urlParams.get('stream');
-        const channelName = urlParams.get('name');
-        const channelGroup = urlParams.get('group');
-        const channelLogo = urlParams.get('logo');
-        const requestedPlaylist = urlParams.get('playlist');
-
-        if (requestedPlaylist && this.playlists[requestedPlaylist]) {
-            this.defaultPlaylistType = requestedPlaylist;
-            this.activePlaylistType = requestedPlaylist;
-            localStorage.setItem('streamflix-preferred-playlist', requestedPlaylist);
-            if (this.playlistSelect) {
-                this.playlistSelect.value = requestedPlaylist;
-            }
-        }
-
-        if (channelId || streamUrl || channelName) {
-            this.pendingRequestedChannel = {
-                channelId,
-                streamUrl,
-                name: channelName,
-                group: channelGroup,
-                logo: channelLogo
-            };
-            console.log('🎯 Channel request found in URL params:', this.pendingRequestedChannel);
-            this.applyPendingRequestedChannel();
-        } else {
-            console.log('ℹ️ No channel parameter in URL');
-        }
-    }
-
-    applyPendingRequestedChannel() {
-        if (!this.pendingRequestedChannel || this.channels.length === 0) return;
-
-        const { channelId, streamUrl, name } = this.pendingRequestedChannel;
-        let targetIndex = -1;
-
-        if (streamUrl) {
-            targetIndex = this.channels.findIndex((c) => c.url === streamUrl);
-        }
-        if (targetIndex === -1 && channelId !== null && channelId !== undefined) {
-            targetIndex = this.channels.findIndex((c) => String(c.id) === String(channelId));
-        }
-        if (targetIndex === -1 && name) {
-            const wanted = name.toLowerCase();
-            targetIndex = this.channels.findIndex((c) => c.name.toLowerCase() === wanted);
-        }
-
-        if (targetIndex !== -1) {
-            console.log(`🎬 Playing requested channel: ${this.channels[targetIndex].name}`);
-            this.currentChannelIndex = targetIndex;
-            this.selectChannel(targetIndex);
-            this.renderPlayerChannelList(this.filteredChannels);
-            this.pendingRequestedChannel = null;
-            return;
-        }
-
-        // Fallback: play the explicit stream URL even if it doesn't map to parsed list.
-        if (streamUrl) {
-            const fallbackChannel = {
-                name: name || 'Requested Channel',
-                group: this.pendingRequestedChannel.group || 'Live',
-                logo: this.pendingRequestedChannel.logo || '',
-                resolution: 'LIVE',
-                url: streamUrl
-            };
-            console.log('⚠️ Requested channel not found in parsed list, using direct stream fallback');
-            this.currentChannelIndex = -1;
-            this.updateChannelInfo(fallbackChannel);
-            this.updateSidebarInfo(fallbackChannel);
-            this.updateProgramPanel(fallbackChannel);
-            this.loadChannel(streamUrl, fallbackChannel);
-            this.pendingRequestedChannel = null;
-        }
-    }
-
-    initializeSplashScreen() {
-        // Hide splash screen after animation completes
-        setTimeout(() => {
-            const splash = document.getElementById('splash-screen');
-            if (splash) {
-                splash.style.display = 'none';
-            }
-        }, 3000); // 2.5s animation + 0.5s buffer
-    }
-
-    initializeElements() {
-        // Video elements
-        this.videoPlayer = document.getElementById('video-player');
-        this.videoWrapper = document.querySelector('.video-wrapper');
-        this.channelInfo = document.getElementById('channel-info');
-        this.currentChannelName = document.getElementById('current-channel-name');
-        this.currentChannelGroup = document.getElementById('current-channel-group');
-        this.channelResolution = document.getElementById('channel-resolution');
-        this.channelCategory = document.getElementById('channel-category');
-        this.loadingOverlay = document.getElementById('loading');
-        this.progressBar = document.getElementById('progress-fill');
-
-        // Control elements
-        this.playPauseBtn = document.getElementById('play-pause');
-        this.prevChannelBtn = document.getElementById('prev-channel');
-        this.nextChannelBtn = document.getElementById('next-channel');
-        this.volumeSlider = document.getElementById('volume-slider');
-        this.muteToggleBtn = document.getElementById('mute-toggle');
-        this.toggleSidebarBtn = document.getElementById('toggle-sidebar');
-        this.closeSidebarBtn = document.getElementById('close-sidebar');
-        this.fullscreenBtn = document.getElementById('fullscreen-toggle');
-        this.pipBtn = document.getElementById('pip-toggle');
-        this.theaterBtn = document.getElementById('theater-mode');
-
-        // Sidebar elements
-        this.sidebar = document.getElementById('sidebar');
-        this.sidebarSearch = document.getElementById('sidebar-search');
-        this.playerChannelList = document.getElementById('player-channel-list');
-        this.channelCount = document.getElementById('channel-count');
-        this.sidebarLoadMoreBtn = document.getElementById('sidebar-load-more');
-        this.nowPlayingSection = document.querySelector('.now-playing');
-        this.toggleNowPlayingBtn = document.getElementById('toggle-now-playing');
-        this.playlistSelect = document.getElementById('playlist-select');
-        this.searchInput = document.getElementById('search-input');
-        this.categoryFilter = document.getElementById('category-filter');
-        this.channelList = document.getElementById('channel-list'); // Homepage only
-        this.sidebarChannelLogo = document.getElementById('sidebar-channel-logo');
-        this.sidebarChannelName = document.getElementById('sidebar-channel-name');
-        this.sidebarChannelInfo = document.getElementById('sidebar-channel-info');
-        this.programCurrentEl = document.getElementById('program-current');
-        this.programSlotEl = document.getElementById('program-slot');
-        this.programNextEl = document.getElementById('program-next');
-        this.programRemainingEl = document.getElementById('program-remaining');
-        this.programProgressFillEl = document.getElementById('program-progress-fill');
-        this.sessionDurationEl = document.getElementById('session-duration');
-        this.streamFormatEl = document.getElementById('stream-format');
-        this.streamSourceEl = document.getElementById('stream-source');
-        this.playUrlBtn = document.getElementById('play-url-btn');
-
-        // YouTube player container
-        this.youtubeContainer = document.createElement('div');
-        this.youtubeContainer.id = 'youtube-player-container';
-        this.youtubeContainer.style.display = 'none';
-        this.youtubeContainer.style.width = '100%';
-        this.youtubeContainer.style.height = '100%';
-        this.youtubeContainer.style.position = 'absolute';
-        this.youtubeContainer.style.top = '0';
-        this.youtubeContainer.style.left = '0';
-        this.youtubeContainer.style.zIndex = '1';
-        
-        if (this.videoWrapper) {
-            this.videoWrapper.insertBefore(this.youtubeContainer, this.videoPlayer);
-        }
-
-        // Debug logging
-        console.log('🔍 Element initialization results:');
-        console.log('- Video player:', !!this.videoPlayer);
-        console.log('- Sidebar:', !!this.sidebar);
-        console.log('- Toggle sidebar btn:', !!this.toggleSidebarBtn);
-        console.log('- Close sidebar btn:', !!this.closeSidebarBtn);
-        console.log('- Sidebar search:', !!this.sidebarSearch);
-        console.log('- Player channel list:', !!this.playerChannelList);
-
-        // Set initial volume only if video player exists
-        if (this.videoPlayer) {
-            this.videoPlayer.volume = 0.8;
-            this.lastVolume = 0.8;
-            if (this.videoWrapper) {
-                this.videoWrapper.classList.add('is-paused');
-            }
-        }
-        
-        if (this.volumeSlider) {
-            this.volumeSlider.value = 80;
-        }
-        
-        this.isMuted = false;
-        this.isTheaterMode = false;
-        
-        console.log('Player elements initialized');
-    }
-
-    bindEvents() {
-        // Video player events
-        if (this.videoPlayer) {
-            this.videoPlayer.addEventListener('play', () => this.onPlay());
-            this.videoPlayer.addEventListener('pause', () => this.onPause());
-            this.videoPlayer.addEventListener('error', (e) => this.onError(e));
-            this.videoPlayer.addEventListener('loadstart', () => this.onLoadStart());
-            this.videoPlayer.addEventListener('canplay', () => this.onCanPlay());
-            this.videoPlayer.addEventListener('timeupdate', () => this.updateProgress());
-        }
-
-        // Control button events - only bind if elements exist
-        if (this.playPauseBtn) {
-            this.playPauseBtn.addEventListener('click', () => this.togglePlayPause());
-        }
-        if (this.prevChannelBtn) {
-            this.prevChannelBtn.addEventListener('click', () => this.previousChannel());
-        }
-        if (this.nextChannelBtn) {
-            this.nextChannelBtn.addEventListener('click', () => this.nextChannel());
-        }
-        if (this.volumeSlider) {
-            this.volumeSlider.addEventListener('input', (e) => this.setVolume(e.target.value));
-        }
-        if (this.muteToggleBtn) {
-            this.muteToggleBtn.addEventListener('click', () => this.toggleMute());
-        }
-        if (this.fullscreenBtn) {
-            this.fullscreenBtn.addEventListener('click', () => this.toggleFullscreen());
-        }
-        if (this.pipBtn) {
-            this.pipBtn.addEventListener('click', () => this.togglePiP());
-        }
-        if (this.theaterBtn) {
-            this.theaterBtn.addEventListener('click', () => this.toggleTheaterMode());
-        }
-
-        // Sidebar events
-        if (this.toggleSidebarBtn) {
-            this.toggleSidebarBtn.addEventListener('click', () => this.toggleSidebar());
-        }
-        if (this.closeSidebarBtn) {
-            this.closeSidebarBtn.addEventListener('click', () => this.toggleSidebar());
-        }
-        if (this.toggleNowPlayingBtn) {
-            this.toggleNowPlayingBtn.addEventListener('click', () => this.toggleNowPlaying());
-        }
-        if (this.playlistSelect) {
-            this.playlistSelect.addEventListener('change', (e) => this.onPlaylistChange(e.target.value));
-        }
-        if (this.searchInput) {
-            this.searchInput.addEventListener('input', (e) => this.filterChannels(e.target.value));
-        }
-        if (this.categoryFilter) {
-            this.categoryFilter.addEventListener('change', (e) => this.filterByCategory(e.target.value));
-        }
-
-        if (this.playUrlBtn) {
-            this.playUrlBtn.addEventListener('click', () => this.promptForCustomUrl());
-        }
-
-        if (this.videoWrapper) {
-            this.videoWrapper.addEventListener('mousemove', () => this.setControlsOverlayVisible(true, true));
-            this.videoWrapper.addEventListener('touchstart', () => this.setControlsOverlayVisible(true, true), { passive: true });
-            this.videoWrapper.addEventListener('click', (e) => {
-                const interactiveTarget = e.target.closest('button, input, .sidebar, a, select');
-                if (interactiveTarget) return;
-                if (e.target === this.videoPlayer) {
-                    this.toggleControlsOverlay();
-                } else {
-                    this.setControlsOverlayVisible(true, true);
-                }
-            });
-        }
-
-        // Window events
-        window.addEventListener('scroll', () => this.handleScroll());
-        document.addEventListener('keydown', (e) => this.handleKeyboard(e));
-
-        // Fullscreen change events
-        document.addEventListener('fullscreenchange', () => this.onFullscreenChange());
-        document.addEventListener('webkitfullscreenchange', () => this.onFullscreenChange());
-        document.addEventListener('mozfullscreenchange', () => this.onFullscreenChange());
-
-        // Navbar scroll effect
-        window.addEventListener('scroll', () => {
-            const navbar = document.querySelector('.navbar') || document.querySelector('.player-navbar');
-            if (navbar && window.scrollY > 50) {
-                navbar.classList.add('scrolled');
-            } else if (navbar) {
-                navbar.classList.remove('scrolled');
-            }
-        });
-    }
-
-    setupUIEffects() {
-        // Intentionally handled via CSS only to keep runtime lightweight.
-    }
-
-    setupOverlayVisibilityControls() {
-        this.setControlsOverlayVisible(true, true);
-    }
-
-    toggleControlsOverlay() {
-        if (!this.videoWrapper) return;
-        const isVisible = this.videoWrapper.classList.contains('show-controls');
-        this.setControlsOverlayVisible(!isVisible, !isVisible);
-    }
-
-    setControlsOverlayVisible(visible, autoHide = false) {
-        if (!this.videoWrapper) return;
-        this.videoWrapper.classList.toggle('show-controls', visible);
-
-        if (this.controlsHideTimer) {
-            clearTimeout(this.controlsHideTimer);
-            this.controlsHideTimer = null;
-        }
-
-        if (visible && autoHide) {
-            this.controlsHideTimer = setTimeout(() => {
-                if (this.videoWrapper) {
-                    this.videoWrapper.classList.remove('show-controls');
-                }
-                this.controlsHideTimer = null;
-            }, this.controlsHideDelay);
-        }
-    }
-
-    renderPlayerChannelList(channels = this.filteredChannels) {
-        if (!this.playerChannelList) {
-            console.log('ℹ️ No player channel list element found');
-            return;
-        }
-
-        this.sidebarChannelsView = channels;
-        const visibleChannels = channels.slice(0, this.sidebarVisibleCount || channels.length);
-
-        console.log(`📺 Rendering ${visibleChannels.length}/${channels.length} channels to player sidebar`);
-        this.playerChannelList.innerHTML = '';
-
-        if (this.channelCount) {
-            this.channelCount.textContent = channels.length;
-        }
-
-        if (channels.length === 0) {
-            this.playerChannelList.innerHTML = `
-                <div class="no-channels-message">
-                    <i class="fas fa-search"></i>
-                    <p>No channels found</p>
-                </div>
-            `;
-            return;
-        }
-
-        visibleChannels.forEach((channel, index) => {
-            const realIndex = this.channels.findIndex(c => c.id === channel.id);
-            const isActive = this.currentChannelIndex === realIndex;
-            const logo = channel.logo || '';
-            const status = this.getChannelStatus(channel.url);
-            const statusLabel = status === 'live' ? 'LIVE' : status === 'dead' ? 'DEAD' : '...';
-            const statusClass = status === 'live' ? 'status-live' : status === 'dead' ? 'status-dead' : 'status-checking';
-            const channelKey = encodeURIComponent(channel.url || '');
-            const channelElement = document.createElement('div');
-            channelElement.className = `channel-list-item ${isActive ? 'active' : ''}`;
-            channelElement.dataset.channelKey = channelKey;
-            channelElement.innerHTML = `
-                <div class="channel-logo-small" style="background: ${this.getChannelColor(channel.group)}">
-                    ${logo ? `<img src="${logo}" alt="${channel.name}" onerror="this.style.display='none'">` : 
-                      `<span>${channel.name.charAt(0)}</span>`}
-                </div>
-                <div class="channel-info-small">
-                    <h5>${channel.name}</h5>
-                    <p>${channel.group}</p>
-                </div>
-                <span class="channel-live-badge ${statusClass}" data-channel-key="${channelKey}">${statusLabel}</span>
-                ${isActive ? '<div class="play-indicator"><i class="fas fa-play"></i></div>' : ''}
-            `;
-            
-            channelElement.addEventListener('click', () => {
-                this.playSpecificChannelById(channel.id);
-            });
-            
-            this.playerChannelList.appendChild(channelElement);
-        });
-
-        this.updateSidebarLoadMoreButton();
-        this.queueVisibleChannelStatusChecks(visibleChannels);
-    }
-
-    getChannelColor(group) {
-        const colors = {
-            'News': '#e50914',
-            'Sports': '#00bfff',
-            'Entertainment': '#ff6b6b',
-            'Music': '#9b59b6',
-            'Kids': '#2ecc71',
-            'Movies': '#f39c12'
-        };
-        return colors[group] || '#6c757d';
-    }
-
-    playSpecificChannel(index) {
-        const channel = this.filteredChannels[index];
-        if (!channel) return;
-
-        const realIndex = this.channels.findIndex((c) => c.id === channel.id);
-        if (realIndex >= 0) {
-            this.currentChannelIndex = realIndex;
-            this.selectChannel(realIndex);
-            this.renderPlayerChannelList(this.filteredChannels);
-        }
-    }
-
-    playSpecificChannelById(channelId) {
-        const realIndex = this.channels.findIndex((c) => c.id === channelId);
-        if (realIndex === -1) return;
-        this.currentChannelIndex = realIndex;
-        this.selectChannel(realIndex);
-        this.renderPlayerChannelList(this.filteredChannels);
-    }
-
-    setupPlayerSidebar() {
-        // Bind sidebar search
-        if (this.sidebarSearch) {
-            this.sidebarSearch.addEventListener('input', (e) => {
-                this.filterPlayerChannels(e.target.value);
-            });
-        }
-
-        if (this.sidebarLoadMoreBtn) {
-            this.sidebarLoadMoreBtn.addEventListener('click', () => this.loadMoreSidebarChannels());
-        }
-        
-        // Render initial channel list
-        this.resetSidebarPagination(this.filteredChannels);
-    }
-
-    filterPlayerChannels(searchTerm) {
-        this.sidebarSearchTerm = (searchTerm || '').trim().toLowerCase();
-        const filtered = this.channels.filter(channel =>
-            channel.name.toLowerCase().includes(this.sidebarSearchTerm) ||
-            channel.group.toLowerCase().includes(this.sidebarSearchTerm)
-        );
-        this.filteredChannels = filtered;
-        this.resetSidebarPagination(filtered);
-
-        if (this.playerChannelList) {
-            this.playerChannelList.scrollTop = 0;
-        }
-    }
-
-    resetSidebarPagination(channels) {
-        this.sidebarChannelsView = channels;
-        this.sidebarPageSize = channels.length > 0 ? this.sidebarChunkSize : 0;
-        this.sidebarVisibleCount = Math.min(this.sidebarPageSize, channels.length);
-        this.renderPlayerChannelList(channels);
-    }
-
-    loadMoreSidebarChannels() {
-        if (this.sidebarVisibleCount >= this.sidebarChannelsView.length) return;
-        this.sidebarVisibleCount = Math.min(
-            this.sidebarVisibleCount + this.sidebarPageSize,
-            this.sidebarChannelsView.length
-        );
-        this.renderPlayerChannelList(this.sidebarChannelsView);
-    }
-
-    updateSidebarLoadMoreButton() {
-        if (!this.sidebarLoadMoreBtn) return;
-        const hasMore = this.sidebarVisibleCount < this.sidebarChannelsView.length;
-        this.sidebarLoadMoreBtn.style.display = hasMore ? 'inline-flex' : 'none';
-    }
-
-    toggleNowPlaying(forceCollapsed = null) {
-        if (!this.nowPlayingSection || !this.toggleNowPlayingBtn) return;
-
-        const collapsed = typeof forceCollapsed === 'boolean'
-            ? forceCollapsed
-            : !this.nowPlayingSection.classList.contains('collapsed');
-        this.isNowPlayingCollapsed = collapsed;
-        this.nowPlayingSection.classList.toggle('collapsed', collapsed);
-
-        const icon = this.toggleNowPlayingBtn.querySelector('i');
-        if (icon) {
-            icon.className = collapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
-        }
-        this.toggleNowPlayingBtn.title = collapsed ? 'Show now playing details' : 'Hide now playing details';
-    }
-
-    async loadPlaylist(type) {
-        try {
-            const selectedType = this.playlists[type] ? type : 'global';
-            this.activePlaylistType = selectedType;
-            localStorage.setItem('streamflix-preferred-playlist', selectedType);
-            if (this.playlistSelect) {
-                this.playlistSelect.value = selectedType;
-            }
-            console.log(`📡 Loading ${selectedType} playlist...`);
-            this.showLoading(true);
-            
-            const url = this.playlists[selectedType];
-            console.log(`🔗 Fetching from: ${url}`);
-            
-            const response = await fetch(url);
-            console.log(`✅ Response status: ${response.status}`);
-            
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            
-            const playlistText = await response.text();
-            console.log(`📄 Received ${playlistText.length} bytes`);
-            
-            this.parsePlaylist(playlistText);
-            console.log(`🎯 Parsed ${this.channels.length} channels`);
-            const searchTerm = this.sidebarSearch ? this.sidebarSearch.value : this.sidebarSearchTerm;
-            this.filterPlayerChannels(searchTerm || '');
-            this.applyPendingRequestedChannel();
-            
-            // Homepage-only UI hooks are guarded internally for player page.
-            this.renderChannelGrid();
-            this.populateCategories();
-            this.showLoading(false);
-            
-            console.log(`✅ Playlist loaded successfully!`);
-        } catch (error) {
-            console.error('❌ Error loading playlist:', error);
-            this.showLoading(false);
-            this.showError(`Failed to load playlist: ${error.message}`);
-        }
-    }
-
-    onPlaylistChange(type) {
-        if (this.sidebarSearch) {
-            this.sidebarSearch.value = '';
-        }
-        this.sidebarSearchTerm = '';
-        this.loadPlaylist(type);
+    async init() {
+      // Await relay detection (bounded) before attempting requested stream playback
+      await Promise.race([
+        this.detectRelaySupport(),
+        new Promise((resolve) => setTimeout(resolve, 2500))
+      ]);
+      await this.loadPlaylist(this.activePlaylistType);
     }
 
     resolveDefaultPlaylistType() {
-        const urlParams = new URLSearchParams(window.location.search);
-        const fromUrl = urlParams.get('playlist');
-        if (fromUrl && ['global', 'india'].includes(fromUrl)) {
-            return fromUrl;
-        }
-        const stored = localStorage.getItem('streamflix-preferred-playlist');
-        if (stored && ['global', 'india'].includes(stored)) {
-            return stored;
-        }
-        return 'global';
+      const fromUrl = new URLSearchParams(window.location.search).get('playlist');
+      if (fromUrl && U.PLAYLISTS[fromUrl]) return fromUrl;
+      return U.getPreferredPlaylist();
     }
 
-    parsePlaylist(playlistText) {
-        console.log('🔍 Parsing M3U playlist...');
-        const lines = playlistText.split('\n');
-        this.channels = [];
-        let currentChannel = null;
+    captureUrlParameters() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const channelId = urlParams.get('channel');
+      const streamUrl = U.sanitizeHttpUrl(urlParams.get('stream'));
+      const name = urlParams.get('name');
+      const group = urlParams.get('group');
+      const logo = U.sanitizeHttpUrl(urlParams.get('logo'));
 
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim();
-            
-            if (line.startsWith('#EXTINF:')) {
-                const metadata = this.parseChannelMetadata(line);
-                currentChannel = {
-                    ...metadata,
-                    url: '',
-                    id: this.channels.length // Unique ID for indexing
-                };
-            } else if (line.startsWith('http') && currentChannel) {
-                currentChannel.url = line;
-                // Validate that this is actually a stream URL
-                if (this.isValidStreamUrl(line)) {
-                    this.channels.push(currentChannel);
-                }
-                currentChannel = null;
-            }
-        }
-        
-        this.filteredChannels = [...this.channels];
-        console.log(`✅ Parsed ${this.channels.length} valid channels`);
-        
-        if (this.channels.length === 0) {
-            console.warn('⚠️ No channels found in playlist!');
-            this.showError('No channels found in playlist');
-        }
+      if (channelId || streamUrl || name) {
+        this.pendingRequestedChannel = { channelId, streamUrl, name, group, logo };
+      }
     }
 
-    isValidStreamUrl(url) {
-        // Basic validation for stream URLs
-        const validExtensions = ['.m3u8', '.mp4', '.ts', '.webm'];
-        return validExtensions.some(ext => url.includes(ext)) || 
-               url.includes('live') || 
-               url.includes('stream') ||
-               this.isYoutubeUrl(url);
-    }
+    applyPendingRequestedChannel() {
+      if (!this.pendingRequestedChannel) return;
+      const req = this.pendingRequestedChannel;
+      this.pendingRequestedChannel = null;
 
-    isYoutubeUrl(url) {
-        return url.includes('youtube.com') || url.includes('youtu.be');
-    }
+      let targetIndex = -1;
+      if (req.streamUrl) {
+        targetIndex = this.channels.findIndex((c) => c.url === req.streamUrl);
+      }
+      if (targetIndex === -1 && req.channelId) {
+        targetIndex = this.channels.findIndex((c) => c.id === req.channelId);
+      }
+      if (targetIndex === -1 && req.name) {
+        const lower = req.name.toLowerCase();
+        targetIndex = this.channels.findIndex((c) => c.name.toLowerCase() === lower);
+      }
 
-    extractYoutubeId(url) {
-        const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
-        const match = url.match(regExp);
-        return (match && match[2].length === 11) ? match[2] : null;
-    }
+      if (targetIndex !== -1) {
+        this.selectChannel(targetIndex);
+        return;
+      }
 
-    parseChannelMetadata(line) {
-        const metadataMatch = line.match(/#EXTINF:-1\s*(.*?)\s*,(.*)/);
-        if (!metadataMatch) return { name: 'Unknown Channel', group: 'General' };
-
-        const attributes = metadataMatch[1];
-        const name = metadataMatch[2].trim();
-
-        const tvgId = this.getAttribute(attributes, 'tvg-id');
-        const tvgLogo = this.getAttribute(attributes, 'tvg-logo');
-        const groupTitle = this.getAttribute(attributes, 'group-title') || 'General';
-        const resolution = this.extractResolution(name);
-
-        return {
-            name: name.replace(/\s*\(\d+p\)$/, ''),
-            group: groupTitle,
-            logo: tvgLogo || '',
-            tvgId: tvgId || '',
-            resolution: resolution,
-            originalName: name
+      if (req.streamUrl) {
+        const fallback = {
+          id: U.hashString(req.streamUrl),
+          name: req.name || 'Custom Stream',
+          group: req.group || 'Live',
+          logo: req.logo || '',
+          resolution: 'LIVE',
+          url: req.streamUrl,
+          playlist: this.activePlaylistType
         };
+        this.currentChannelIndex = -1;
+        this.currentChannel = fallback;
+        this.updateChannelInfo(fallback);
+        this.updateSidebarInfo(fallback);
+        this.updateProgramPanel(fallback);
+        this.loadChannel(fallback.url, fallback);
+      }
     }
 
-    getAttribute(text, attrName) {
-        const match = text.match(new RegExp(`${attrName}="(.*?)"`));
-        return match ? match[1] : '';
+    initializeElements() {
+      this.videoPlayer = document.getElementById('video-player');
+      this.videoWrapper = document.querySelector('.video-wrapper');
+      this.currentChannelName = document.getElementById('current-channel-name');
+      this.currentChannelGroup = document.getElementById('current-channel-group');
+      this.channelResolution = document.getElementById('channel-resolution');
+      this.channelCategory = document.getElementById('channel-category');
+      this.loadingOverlay = document.getElementById('loading');
+      this.progressBar = document.getElementById('progress-fill');
+
+      this.playPauseBtn = document.getElementById('play-pause');
+      this.prevChannelBtn = document.getElementById('prev-channel');
+      this.nextChannelBtn = document.getElementById('next-channel');
+      this.volumeSlider = document.getElementById('volume-slider');
+      this.muteToggleBtn = document.getElementById('mute-toggle');
+      this.toggleSidebarBtn = document.getElementById('toggle-sidebar');
+      this.closeSidebarBtn = document.getElementById('close-sidebar');
+      this.fullscreenBtn = document.getElementById('fullscreen-toggle');
+      this.pipBtn = document.getElementById('pip-toggle');
+      this.theaterBtn = document.getElementById('theater-mode');
+      this.backBtn = document.getElementById('back-to-home');
+
+      this.sidebar = document.getElementById('sidebar');
+      this.sidebarSearch = document.getElementById('sidebar-search');
+      this.playerChannelList = document.getElementById('player-channel-list');
+      this.channelCount = document.getElementById('channel-count');
+      this.sidebarLoadMoreBtn = document.getElementById('sidebar-load-more');
+      this.nowPlayingSection = document.querySelector('.now-playing');
+      this.toggleNowPlayingBtn = document.getElementById('toggle-now-playing');
+      this.playlistSelect = document.getElementById('playlist-select');
+      this.sidebarChannelLogo = document.getElementById('sidebar-channel-logo');
+      this.sidebarChannelName = document.getElementById('sidebar-channel-name');
+      this.sidebarChannelInfo = document.getElementById('sidebar-channel-info');
+      this.currentFavBtn = document.getElementById('current-fav-btn');
+      this.programCurrentEl = document.getElementById('program-current');
+      this.programSlotEl = document.getElementById('program-slot');
+      this.programNextEl = document.getElementById('program-next');
+      this.programRemainingEl = document.getElementById('program-remaining');
+      this.programProgressFillEl = document.getElementById('program-progress-fill');
+      this.sessionDurationEl = document.getElementById('session-duration');
+      this.streamFormatEl = document.getElementById('stream-format');
+      this.streamSourceEl = document.getElementById('stream-source');
+      this.relayStatusEl = document.getElementById('relay-status-pill');
+
+      this.playUrlBtn = document.getElementById('play-url-btn');
+      this.favoritesBtn = document.getElementById('favorites-btn');
+      this.recentBtn = document.getElementById('recent-btn');
+      this.settingsBtn = document.getElementById('settings-btn');
+      this.settingsModal = document.getElementById('settings-modal');
+      this.settingsCloseBtn = document.getElementById('settings-close');
+      this.settingAutoSkip = document.getElementById('setting-auto-skip');
+      this.settingProbeStatus = document.getElementById('setting-probe-status');
+      this.settingRelayMode = document.getElementById('setting-relay-mode');
+      this.settingClearCache = document.getElementById('setting-clear-cache');
+
+      this.youtubeContainer = document.createElement('div');
+      this.youtubeContainer.id = 'youtube-player-container';
+      this.youtubeContainer.className = 'youtube-container';
+      this.youtubeContainer.style.display = 'none';
+      if (this.videoWrapper) {
+        this.videoWrapper.insertBefore(this.youtubeContainer, this.videoPlayer);
+      }
+
+      if (this.videoPlayer) {
+        this.videoPlayer.volume = 0.8;
+        this.lastVolume = 0.8;
+        if (this.videoWrapper) this.videoWrapper.classList.add('is-paused');
+      }
+      if (this.volumeSlider) this.volumeSlider.value = 80;
+      if (this.playlistSelect) this.playlistSelect.value = this.activePlaylistType;
+      this.syncSettingsUI();
     }
 
-    extractResolution(name) {
-        const match = name.match(/\((\d+)p\)$/);
-        return match ? match[1] + 'p' : 'SD';
+    syncSettingsUI() {
+      if (this.settingAutoSkip) this.settingAutoSkip.checked = this.settings.autoSkip;
+      if (this.settingProbeStatus) this.settingProbeStatus.checked = this.settings.probeStatus;
+      if (this.settingRelayMode) this.settingRelayMode.value = this.settings.relayMode;
+      if (this.relayStatusEl) {
+        this.relayStatusEl.textContent = this.relayEnabled ? 'Relay Ready' : 'Direct Mode';
+        this.relayStatusEl.classList.toggle('online', this.relayEnabled);
+      }
     }
 
-    renderChannelGrid(channels = this.filteredChannels) {
-        console.log(`🎨 Rendering ${channels.length} channels to grid`);
-        
-        // Only render if channel list element exists (homepage only)
-        if (!this.channelList) {
-            console.log('ℹ️ No channel list element found - skipping grid render');
-            return;
-        }
-        
-        this.channelList.innerHTML = '';
-
-        if (channels.length === 0) {
-            this.channelList.innerHTML = `
-                <div style="grid-column: 1/-1; text-align: center; padding: 3rem; color: #808080;">
-                    <i class="fas fa-search" style="font-size: 3rem; margin-bottom: 1rem;"></i>
-                    <h3>No channels found</h3>
-                    <p>Try adjusting your search or filter criteria</p>
-                </div>
-            `;
-            console.warn('⚠️ No channels to render');
-            return;
-        }
-
-        channels.forEach((channel, index) => {
-            const channelElement = this.createChannelCard(channel, index);
-            this.channelList.appendChild(channelElement);
+    bindEvents() {
+      if (this.backBtn) {
+        this.backBtn.addEventListener('click', () => {
+          window.location.href = './index.html';
         });
-        this.queueVisibleChannelStatusChecks(channels);
-        
-        console.log(`✅ Successfully rendered ${channels.length} channel cards`);
-    }
-
-    createChannelCard(channel, displayIndex) {
-        const card = document.createElement('div');
-        card.className = 'channel-card';
-        card.dataset.channelId = channel.id;
-        card.dataset.realIndex = this.channels.findIndex(c => c.id === channel.id);
-        const fallbackInitial = channel.name ? channel.name.charAt(0).toUpperCase() : 'TV';
-        const status = this.getChannelStatus(channel.url);
-        const statusLabel = status === 'live' ? 'LIVE' : status === 'dead' ? 'DEAD' : '...';
-        const statusClass = status === 'live' ? 'status-live' : status === 'dead' ? 'status-dead' : 'status-checking';
-        const channelKey = encodeURIComponent(channel.url || '');
-        card.dataset.channelKey = channelKey;
-
-        card.innerHTML = `
-            <div class="channel-thumbnail">
-                <div class="channel-placeholder" style="background: ${this.getChannelColor(channel.group)}">
-                    <i class="fas fa-tv"></i>
-                    <span>${fallbackInitial}</span>
-                </div>
-                ${channel.logo
-                    ? `<img class="channel-thumb-img" src="${channel.logo}" alt="${channel.name} logo" onerror="this.style.display='none'">`
-                    : ''}
-                <span class="channel-live-badge ${statusClass}" data-channel-key="${channelKey}">${statusLabel}</span>
-            </div>
-            <div class="channel-info">
-                <div class="channel-name">${channel.name}</div>
-                <div class="channel-meta-info">
-                    <span class="channel-group">${channel.group}</span>
-                    <span class="channel-resolution-tag">${channel.resolution}</span>
-                </div>
-            </div>
-        `;
-
-        card.addEventListener('click', () => {
-            const realIndex = parseInt(card.dataset.realIndex);
-            this.selectChannel(realIndex);
+      }
+      if (this.videoPlayer) {
+        this.videoPlayer.addEventListener('play', () => this.onPlay());
+        this.videoPlayer.addEventListener('pause', () => this.onPause());
+        this.videoPlayer.addEventListener('error', () => this.onVideoError());
+        this.videoPlayer.addEventListener('loadstart', () => this.showLoading(true));
+        this.videoPlayer.addEventListener('canplay', () => {
+          this.showLoading(false);
+          this.setControlsOverlayVisible(true, true);
         });
+        this.videoPlayer.addEventListener('timeupdate', () => this.updateProgress());
+      }
 
-        return card;
-    }
+      if (this.playPauseBtn) this.playPauseBtn.addEventListener('click', () => this.togglePlayPause());
+      if (this.prevChannelBtn) this.prevChannelBtn.addEventListener('click', () => this.previousChannel());
+      if (this.nextChannelBtn) this.nextChannelBtn.addEventListener('click', () => this.nextChannel());
+      if (this.volumeSlider) this.volumeSlider.addEventListener('input', (e) => this.setVolume(e.target.value));
+      if (this.muteToggleBtn) this.muteToggleBtn.addEventListener('click', () => this.toggleMute());
+      if (this.fullscreenBtn) this.fullscreenBtn.addEventListener('click', () => this.toggleFullscreen());
+      if (this.pipBtn) this.pipBtn.addEventListener('click', () => this.togglePiP());
+      if (this.theaterBtn) this.theaterBtn.addEventListener('click', () => this.toggleTheaterMode());
 
-    populateCategories() {
-        if (!this.categoryFilter) {
-            console.log('ℹ️ No category filter element found - skipping category population');
-            return;
-        }
-
-        const categories = [...new Set(this.channels.map(channel => channel.group))];
-        this.categoryFilter.innerHTML = '<option value="all">All Categories</option>';
-        
-        categories.sort().forEach(category => {
-            const option = document.createElement('option');
-            option.value = category;
-            option.textContent = category;
-            this.categoryFilter.appendChild(option);
+      if (this.toggleSidebarBtn) this.toggleSidebarBtn.addEventListener('click', () => this.toggleSidebar());
+      if (this.closeSidebarBtn) this.closeSidebarBtn.addEventListener('click', () => this.toggleSidebar(false));
+      if (this.toggleNowPlayingBtn) this.toggleNowPlayingBtn.addEventListener('click', () => this.toggleNowPlaying());
+      if (this.playlistSelect) {
+        this.playlistSelect.addEventListener('change', (e) => {
+          if (this.sidebarSearch) this.sidebarSearch.value = '';
+          this.sidebarSearchTerm = '';
+          this.sidebarMode = 'all';
+          this.syncQuickActionButtons();
+          this.loadPlaylist(e.target.value);
         });
-    }
-
-    selectChannel(realIndex) {
-        if (realIndex < 0 || realIndex >= this.channels.length) {
-            console.warn('Invalid channel index:', realIndex);
-            return;
-        }
-
-        const channel = this.channels[realIndex];
-        console.log('Selecting channel:', channel.name, 'URL:', channel.url);
-
-        // Update UI state
-        this.updateActiveChannel(realIndex);
-        this.updateChannelInfo(channel);
-        this.updateSidebarInfo(channel);
-        this.updateProgramPanel(channel);
-        
-        // Load and play the channel
-        this.currentChannelIndex = realIndex;
-        this.loadChannel(channel.url, channel);
-    }
-
-    updateActiveChannel(realIndex) {
-        // Remove active state from all cards
-        document.querySelectorAll('.channel-card').forEach(card => {
-            card.classList.remove('active');
+      }
+      if (this.sidebarSearch) {
+        let timer = null;
+        this.sidebarSearch.addEventListener('input', (e) => {
+          clearTimeout(timer);
+          const value = e.target.value;
+          timer = setTimeout(() => this.filterPlayerChannels(value), 120);
         });
-        
-        // Find and activate the correct card
-        const activeCard = document.querySelector(`.channel-card[data-real-index="${realIndex}"]`);
-        if (activeCard) {
-            activeCard.classList.add('active');
-            // Scroll to the active card
-            activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
+      }
+      if (this.sidebarLoadMoreBtn) {
+        this.sidebarLoadMoreBtn.addEventListener('click', () => this.loadMoreSidebarChannels());
+      }
+      if (this.currentFavBtn) {
+        this.currentFavBtn.addEventListener('click', () => {
+          if (!this.currentChannel) return;
+          const added = U.toggleFavorite({ ...this.currentChannel, playlist: this.currentChannel.playlist || this.activePlaylistType });
+          this.updateCurrentFavButton(added);
+          if (this.sidebarMode === 'favorites') this.refreshSidebarSource();
+        });
+      }
+
+      if (this.playUrlBtn) this.playUrlBtn.addEventListener('click', () => this.promptForCustomUrl());
+      if (this.favoritesBtn) {
+        this.favoritesBtn.addEventListener('click', () => {
+          this.sidebarMode = this.sidebarMode === 'favorites' ? 'all' : 'favorites';
+          this.syncQuickActionButtons();
+          this.refreshSidebarSource();
+        });
+      }
+      if (this.recentBtn) {
+        this.recentBtn.addEventListener('click', () => {
+          this.sidebarMode = this.sidebarMode === 'recent' ? 'all' : 'recent';
+          this.syncQuickActionButtons();
+          this.refreshSidebarSource();
+        });
+      }
+      if (this.settingsBtn) {
+        this.settingsBtn.addEventListener('click', () => this.toggleSettingsModal(true));
+      }
+      if (this.settingsCloseBtn) {
+        this.settingsCloseBtn.addEventListener('click', () => this.toggleSettingsModal(false));
+      }
+      if (this.settingsModal) {
+        this.settingsModal.addEventListener('click', (e) => {
+          if (e.target === this.settingsModal) this.toggleSettingsModal(false);
+        });
+      }
+      if (this.settingAutoSkip) {
+        this.settingAutoSkip.addEventListener('change', (e) => {
+          this.settings = U.saveSettings({ autoSkip: e.target.checked });
+        });
+      }
+      if (this.settingProbeStatus) {
+        this.settingProbeStatus.addEventListener('change', (e) => {
+          this.settings = U.saveSettings({ probeStatus: e.target.checked });
+          this.renderPlayerChannelList(this.sidebarChannelsView);
+        });
+      }
+      if (this.settingRelayMode) {
+        this.settingRelayMode.addEventListener('change', (e) => {
+          this.settings = U.saveSettings({ relayMode: e.target.value });
+          if (this.currentChannel) {
+            this.loadChannel(this.currentChannel.url, this.currentChannel);
+          }
+        });
+      }
+      if (this.settingClearCache) {
+        this.settingClearCache.addEventListener('click', () => {
+          U.clearAllCaches();
+          this.channelStatusCache = {};
+          this.showError('Cache cleared.', 'info');
+          this.loadPlaylist(this.activePlaylistType, { forceRefresh: true });
+        });
+      }
+
+      if (this.videoWrapper) {
+        this.videoWrapper.addEventListener('mousemove', () => this.setControlsOverlayVisible(true, true));
+        this.videoWrapper.addEventListener('touchstart', () => this.setControlsOverlayVisible(true, true), { passive: true });
+        this.videoWrapper.addEventListener('click', (e) => {
+          if (e.target.closest('button, input, .sidebar, a, select, .modal-card')) return;
+          if (e.target === this.videoPlayer) {
+            this.toggleControlsOverlay();
+          } else {
+            this.setControlsOverlayVisible(true, true);
+          }
+        });
+      }
+
+      document.addEventListener('keydown', (e) => this.handleKeyboard(e));
+      document.addEventListener('fullscreenchange', () => this.onFullscreenChange());
+      document.addEventListener('webkitfullscreenchange', () => this.onFullscreenChange());
+
+      window.addEventListener('scroll', () => {
+        const navbar = document.querySelector('.player-navbar');
+        if (navbar) navbar.classList.toggle('scrolled', window.scrollY > 40);
+      }, { passive: true });
     }
 
-    updateChannelInfo(channel) {
-        this.currentChannelName.textContent = channel.name;
-        this.currentChannelGroup.textContent = channel.group;
-        this.channelResolution.textContent = channel.resolution;
-        this.channelCategory.textContent = 'LIVE';
+    syncQuickActionButtons() {
+      if (this.favoritesBtn) this.favoritesBtn.classList.toggle('active', this.sidebarMode === 'favorites');
+      if (this.recentBtn) this.recentBtn.classList.toggle('active', this.sidebarMode === 'recent');
     }
 
-    updateSidebarInfo(channel) {
-        this.sidebarChannelName.textContent = channel.name;
-        this.sidebarChannelInfo.textContent = `${channel.group} • ${channel.resolution}`;
-        
-        if (channel.logo) {
-            this.sidebarChannelLogo.src = channel.logo;
-            this.sidebarChannelLogo.style.display = 'block';
-            this.sidebarChannelLogo.onerror = () => {
-                this.sidebarChannelLogo.style.display = 'none';
-            };
-        } else {
-            this.sidebarChannelLogo.style.display = 'none';
-        }
-    }
-
-    updateProgramPanel(channel) {
-        this.currentSidebarChannel = channel;
-        this.channelStartedAt = Date.now();
-        this.renderProgramPanel();
-
-        if (this.programTicker) {
-            clearInterval(this.programTicker);
-        }
-        this.programTicker = setInterval(() => this.renderProgramPanel(), 1000);
-    }
-
-    renderProgramPanel() {
-        if (!this.currentSidebarChannel) return;
-
-        const channel = this.currentSidebarChannel;
-        const now = new Date();
-        const slotStart = new Date(now);
-        slotStart.setMinutes(0, 0, 0);
-        const slotEnd = new Date(slotStart.getTime() + 60 * 60 * 1000);
-        const elapsed = now.getTime() - slotStart.getTime();
-        const progress = Math.max(0, Math.min(100, (elapsed / (60 * 60 * 1000)) * 100));
-        const remainingMin = Math.max(0, Math.ceil((slotEnd.getTime() - now.getTime()) / 60000));
-
-        const currentProgram = this.getEstimatedProgramTitle(channel, 0);
-        const nextProgram = this.getEstimatedProgramTitle(channel, 1);
-        const sessionMs = this.channelStartedAt ? Date.now() - this.channelStartedAt : 0;
-
-        if (this.programCurrentEl) this.programCurrentEl.textContent = currentProgram;
-        if (this.programSlotEl) this.programSlotEl.textContent = `${this.formatTime(slotStart)} - ${this.formatTime(slotEnd)}`;
-        if (this.programNextEl) this.programNextEl.textContent = nextProgram;
-        if (this.programRemainingEl) this.programRemainingEl.textContent = `Remaining: ${remainingMin}m`;
-        if (this.programProgressFillEl) this.programProgressFillEl.style.width = `${progress}%`;
-        if (this.sessionDurationEl) this.sessionDurationEl.textContent = this.formatDuration(sessionMs);
-        if (this.streamFormatEl) this.streamFormatEl.textContent = this.getStreamFormat(channel.url);
-        if (this.streamSourceEl) this.streamSourceEl.textContent = this.getSourceHost(channel.url);
-    }
-
-    getEstimatedProgramTitle(channel, offset = 0) {
-        const group = (channel.group || 'General').trim();
-        const presets = {
-            News: ['Live Bulletin', 'Prime Debate', 'Top Headlines', 'Breaking Desk'],
-            Sports: ['Live Match Center', 'Sports Roundup', 'Highlights Show', 'Post Match Analysis'],
-            Entertainment: ['Drama Hour', 'Star Showcase', 'Evening Special', 'Prime Entertainment'],
-            Music: ['Music Mix Live', 'Top Charts', 'Retro Beats', 'Live Requests'],
-            Movies: ['Movie Showcase', 'Cinema Express', 'Blockbuster Hour', 'Late Night Cinema'],
-            Kids: ['Kids Fun Time', 'Cartoon Express', 'Family Hour', 'Adventure Time']
-        };
-        const pool = presets[group] || ['Live Broadcast', 'Special Program', 'Prime Slot', 'Featured Stream'];
-        const hash = (channel.name || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-        const index = (new Date().getHours() + hash + offset) % pool.length;
-        return pool[index];
-    }
-
-    formatTime(dateObj) {
-        return dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    formatDuration(ms) {
-        const total = Math.max(0, Math.floor(ms / 1000));
-        const h = String(Math.floor(total / 3600)).padStart(2, '0');
-        const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
-        const s = String(total % 60).padStart(2, '0');
-        return `${h}:${m}:${s}`;
-    }
-
-    getStreamFormat(url = '') {
-        if (this.isYoutubeUrl(url)) return 'YouTube Live';
-        const clean = url.split('?')[0].toLowerCase();
-        if (clean.includes('.m3u8')) return 'HLS (.m3u8)';
-        if (clean.includes('.mp4')) return 'MP4';
-        if (clean.includes('.ts')) return 'MPEG-TS';
-        if (clean.includes('.webm')) return 'WebM';
-        return 'Live Stream';
-    }
-
-    getSourceHost(url = '') {
-        try {
-            return new URL(url).hostname || '--';
-        } catch (error) {
-            return '--';
-        }
-    }
-
-    loadChannel(url, channel = null, options = {}) {
-        console.log('Loading channel:', url);
-        this.showLoading(true);
-
-        // Handle YouTube channels
-        if (this.isYoutubeUrl(url)) {
-            this.loadYoutubeChannel(url);
-            return;
-        }
-
-        // Hide YouTube container if visible
-        if (this.youtubeContainer) {
-            this.youtubeContainer.style.display = 'none';
-            this.youtubeContainer.innerHTML = '';
-        }
-        this.videoPlayer.style.display = 'block';
-
-        const {
-            allowHttpUpgrade = true,
-            forceDirect = false,
-            allowDirectFallback = true,
-            forceRelay = false
-        } = options;
-        let streamUrl = url;
-        const relayRequired = this.requiresRelay(streamUrl);
-        const canUseRelay = this.relayEnabled;
-        let usingRelay = this.shouldRelayUrl(streamUrl, forceDirect, forceRelay);
-
-        if (relayRequired && !usingRelay) {
-            this.showLoading(false);
-            this.showError('Relay is required for this channel on HTTPS. Relay is unavailable right now.');
-            return;
-        }
-
-        // Handle mixed content by prioritizing relay over direct upgrades
-        if (this.isMixedContentUrl(streamUrl)) {
-            if (this.relayEnabled) {
-                // Use relay when available (preferred solution)
-                usingRelay = true;
-            } else if (allowHttpUpgrade) {
-                // Only fall back to HTTP->HTTPS upgrade if relay is unavailable
-                const upgradedUrl = this.upgradeToHttps(streamUrl);
-                console.warn('HTTP stream on HTTPS page. Trying HTTPS fallback:', upgradedUrl);
-                streamUrl = upgradedUrl;
-            } else {
-                this.showLoading(false);
-                this.showError('This channel uses HTTP and is blocked on HTTPS. Try a secure (HTTPS) stream.');
-                return;
-            }
-        }
-
-        const relayTarget = usingRelay ? url : null;
-        const playbackUrl = usingRelay ? this.buildRelayUrl(streamUrl) : streamUrl;
-
-        if (usingRelay) {
-            console.log('Using StreamFlix relay for playback');
-        }
-        
-        const video = this.videoPlayer;
-        const loadToken = ++this.channelLoadToken;
-        let networkRetries = 0;
-
-        // Stop current playback before replacing source.
-        video.pause();
-        
-        // Destroy previous HLS instance if exists
-        if (this.currentHls) {
-            this.currentHls.destroy();
-            this.currentHls = null;
-        }
-        
-        // Check if HLS.js is supported and URL is m3u8
-        if (Hls.isSupported()) {
-            console.log('Using HLS.js');
-            const hls = new Hls({
-                enableWorker: true,
-                lowLatencyMode: false,
-                backBufferLength: 90
-            });
-            
-            hls.loadSource(playbackUrl);
-            hls.attachMedia(video);
-            
-            hls.on(Hls.Events.MANIFEST_PARSED, () => {
-                // Ignore stale events from superseded load requests.
-                if (loadToken !== this.channelLoadToken || hls !== this.currentHls) return;
-                console.log('HLS Manifest parsed, playing...');
-                const playPromise = video.play();
-                if (!playPromise || typeof playPromise.then !== 'function') {
-                    this.showLoading(false);
-                    return;
-                }
-                playPromise
-                    .then(() => {
-                        if (loadToken !== this.channelLoadToken) return;
-                        console.log('Playing successfully');
-                        this.showLoading(false);
-                    })
-                    .catch(error => {
-                        if (loadToken !== this.channelLoadToken) return;
-                        if (error && error.name === 'AbortError') {
-                            console.log('Play request superseded by a newer channel load');
-                            return;
-                        }
-                        console.log('Autoplay blocked:', error);
-                        this.showLoading(false);
-                    });
-            });
-            
-            hls.on(Hls.Events.ERROR, (event, data) => {
-                if (data.fatal) {
-                    console.error('Fatal HLS error:', data);
-                    const classifiedError = this.classifyPlaybackError(data, streamUrl, channel);
-                    switch (data.type) {
-                        case Hls.ErrorTypes.NETWORK_ERROR:
-                            if (usingRelay && relayTarget && allowDirectFallback && !relayRequired && this.shouldFallbackToDirect(data)) {
-                                console.warn('Relay failed, trying direct stream fallback once');
-                                this.loadChannel(relayTarget, channel, {
-                                    allowHttpUpgrade: false,
-                                    forceDirect: true,
-                                    allowDirectFallback: false
-                                });
-                                return;
-                            }
-                            
-                            // Auto-retry with relay if direct connection fails (fixes CORS on HTTPS streams)
-                            if (!usingRelay && this.relayEnabled && !forceDirect) {
-                                console.warn('Direct connection failed, attempting fallback to relay...');
-                                this.loadChannel(url, channel, {
-                                    allowHttpUpgrade: false,
-                                    forceDirect: false,
-                                    allowDirectFallback: false,
-                                    forceRelay: true
-                                });
-                                return;
-                            }
-
-                            // If relay fails and we haven't tried upgrading to HTTPS yet, try that as a last resort
-                            if (usingRelay && !allowDirectFallback && allowHttpUpgrade && this.isHttpStreamUrl(streamUrl)) {
-                                const upgradedUrl = this.upgradeToHttps(streamUrl);
-                                console.warn('Relay failed, attempting direct HTTPS upgrade fallback:', upgradedUrl);
-                                this.loadChannel(upgradedUrl, channel, {
-                                    allowHttpUpgrade: false,
-                                    forceDirect: true,
-                                    allowDirectFallback: false,
-                                    forceRelay: false
-                                });
-                                return;
-                            }
-
-                            // If relay fails with 403/401, it might be blocking the relay IP.
-                            // Try direct connection even if it's HTTP (browser might block mixed content, but it's worth a shot if user has disabled protection)
-                            if (usingRelay && !allowDirectFallback && !forceDirect && (data.response.code === 403 || data.response.code === 401)) {
-                                console.warn('Relay blocked (403/401), attempting direct connection as last resort...');
-                                this.loadChannel(streamUrl, channel, {
-                                    allowHttpUpgrade: false,
-                                    forceDirect: true,
-                                    allowDirectFallback: false,
-                                    forceRelay: false
-                                });
-                                return;
-                            }
-
-                            if (classifiedError.blockRetry) {
-                                this.showLoading(false);
-                                this.showError(classifiedError.message);
-                                break;
-                            }
-                            if (networkRetries < this.maxNetworkRetries) {
-                                networkRetries += 1;
-                                console.log(`Network error, retrying... (${networkRetries}/${this.maxNetworkRetries})`);
-                                hls.startLoad();
-                            } else {
-                                this.showLoading(false);
-                                this.showError(classifiedError.message);
-                            }
-                            break;
-                        case Hls.ErrorTypes.MEDIA_ERROR:
-                            console.log('Media error, recovering...');
-                            hls.recoverMediaError();
-                            break;
-                        default:
-                            this.showLoading(false);
-                            this.showError(classifiedError.message);
-                            break;
-                    }
-                }
-            });
-            
-            this.currentHls = hls;
-            
-        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-            // Safari native HLS support
-            console.log('Using native HLS support');
-            video.src = playbackUrl;
-            video.addEventListener('loadedmetadata', () => {
-                if (loadToken !== this.channelLoadToken) return;
-                const playPromise = video.play();
-                if (!playPromise || typeof playPromise.then !== 'function') {
-                    this.showLoading(false);
-                    return;
-                }
-                playPromise
-                    .then(() => {
-                        if (loadToken !== this.channelLoadToken) return;
-                        console.log('Playing with native HLS');
-                        this.showLoading(false);
-                    })
-                    .catch(error => {
-                        if (loadToken !== this.channelLoadToken) return;
-                        if (error && error.name === 'AbortError') {
-                            console.log('Native play request superseded by a newer channel load');
-                            return;
-                        }
-                        console.log('Autoplay blocked:', error);
-                        this.showLoading(false);
-                    });
-            }, { once: true });
-            
-        } else {
-            console.error('HLS not supported');
-            this.showLoading(false);
-            this.showError('HLS streams not supported in this browser');
-        }
-    }
-
-    loadYoutubeChannel(url) {
-        const videoId = this.extractYoutubeId(url);
-        if (!videoId) {
-            this.showError('Invalid YouTube URL');
-            this.showLoading(false);
-            return;
-        }
-
-        console.log('Loading YouTube video:', videoId);
-        
-        // Hide standard video player
-        this.videoPlayer.pause();
-        this.videoPlayer.style.display = 'none';
-        
-        // Show YouTube container
-        if (this.youtubeContainer) {
-            this.youtubeContainer.style.display = 'block';
-            this.youtubeContainer.innerHTML = `
-                <iframe 
-                    width="100%" 
-                    height="100%" 
-                    src="https://www.youtube.com/embed/${videoId}?autoplay=1&controls=1&rel=0&modestbranding=1&playsinline=1" 
-                    title="YouTube video player" 
-                    frameborder="0" 
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                    allowfullscreen
-                    style="border: none;"
-                ></iframe>
-            `;
-        }
-        
-        this.showLoading(false);
-        this.isPlaying = true;
-        
-        // Update UI state
-        const playIcon = this.playPauseBtn.querySelector('i');
-        playIcon.className = 'fas fa-pause';
-        this.setControlsOverlayVisible(true, true);
-    }
-
-    isMixedContentUrl(url) {
-        return window.location.protocol === 'https:' && /^http:\/\//i.test(url || '');
-    }
-
-    upgradeToHttps(url = '') {
-        return url.replace(/^http:\/\//i, 'https://');
-    }
-
-    resolveRelayEndpoint() {
-        const fromWindow = typeof window !== 'undefined' ? (window.STREAMFLIX_RELAY_BASE || '').trim() : '';
-        const fromMeta = (() => {
-            try {
-                const meta = document.querySelector('meta[name="streamflix-relay-base"]');
-                return meta ? (meta.content || '').trim() : '';
-            } catch (error) {
-                return '';
-            }
-        })();
-        const isPages = typeof window !== 'undefined' && /pages\.dev$/i.test(window.location.hostname);
-        const cloudflareDefault = 'https://streamflix-relay.chrizmonsaji.workers.dev';
-        const raw = fromWindow || fromMeta || (isPages ? cloudflareDefault : '/api/relay');
-        return raw.replace(/\/+$/, '');
-    }
-
-    resolveRelayHealthEndpoint(endpoint) {
-        if (endpoint === '/api/relay') {
-            return '/api/relay/health';
-        }
-        return `${endpoint}/health`;
+    toggleSettingsModal(open) {
+      if (!this.settingsModal) return;
+      this.settingsModal.classList.toggle('open', open);
     }
 
     async detectRelaySupport() {
-        try {
-            const response = await fetch(this.relayHealthEndpoint, { cache: 'no-store' });
-            this.relayEnabled = response.ok;
-            console.log(`Relay status: ${this.relayEnabled ? 'enabled' : 'disabled'} (${this.relayEndpoint})`);
-        } catch (error) {
-            this.relayEnabled = false;
-            console.log(`Relay status: disabled (${this.relayEndpoint})`);
+      try {
+        const response = await fetch(this.relayHealthEndpoint, { cache: 'no-store' });
+        this.relayEnabled = response.ok;
+      } catch {
+        this.relayEnabled = false;
+      }
+      this.syncSettingsUI();
+    }
+
+    async loadPlaylist(type, options = {}) {
+      const { forceRefresh = false } = options;
+      const selectedType = U.PLAYLISTS[type] ? type : 'global';
+      const meta = U.PLAYLISTS[selectedType];
+      this.activePlaylistType = selectedType;
+      U.setPreferredPlaylist(selectedType);
+      if (this.playlistSelect) this.playlistSelect.value = selectedType;
+
+      this.showLoading(true);
+      try {
+        let parsed = null;
+        if (!forceRefresh) {
+          parsed = U.loadCachedPlaylist(selectedType);
         }
-    }
-
-    loadChannelStatusCache() {
-        try {
-            const raw = localStorage.getItem(this.channelStatusCacheKey);
-            return raw ? JSON.parse(raw) : {};
-        } catch (error) {
-            return {};
+        if (!parsed) {
+          const response = await fetch(meta.url, { cache: forceRefresh ? 'no-cache' : 'default' });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const text = await response.text();
+          parsed = U.parseM3U(text, selectedType);
+          U.saveCachedPlaylist(selectedType, parsed);
         }
+
+        this.channels = parsed;
+        this.filteredChannels = [...parsed];
+        this.refreshSidebarSource();
+        this.applyPendingRequestedChannel();
+      } catch (error) {
+        this.showError(`Failed to load ${meta.label} playlist: ${error.message}`);
+      } finally {
+        this.showLoading(false);
+      }
     }
 
-    saveChannelStatusCache() {
-        try {
-            localStorage.setItem(this.channelStatusCacheKey, JSON.stringify(this.channelStatusCache));
-        } catch (error) {
-            // Ignore storage errors.
+    refreshSidebarSource() {
+      let base = this.channels;
+      if (this.sidebarMode === 'favorites') {
+        base = U.getFavorites();
+      } else if (this.sidebarMode === 'recent') {
+        base = U.getRecentChannels();
+      }
+      const term = this.sidebarSearchTerm;
+      this.filteredChannels = term
+        ? base.filter((c) => (c.name || '').toLowerCase().includes(term) || (c.group || '').toLowerCase().includes(term))
+        : [...base];
+      this.sidebarVisibleCount = Math.min(this.sidebarChunkSize, this.filteredChannels.length);
+      this.renderPlayerChannelList(this.filteredChannels);
+    }
+
+    filterPlayerChannels(searchTerm) {
+      this.sidebarSearchTerm = (searchTerm || '').trim().toLowerCase();
+      this.refreshSidebarSource();
+      if (this.playerChannelList) this.playerChannelList.scrollTop = 0;
+    }
+
+    loadMoreSidebarChannels() {
+      if (this.sidebarVisibleCount >= this.sidebarChannelsView.length) return;
+      this.sidebarVisibleCount = Math.min(
+        this.sidebarVisibleCount + this.sidebarChunkSize,
+        this.sidebarChannelsView.length
+      );
+      this.renderPlayerChannelList(this.sidebarChannelsView);
+    }
+
+    updateSidebarLoadMoreButton() {
+      if (!this.sidebarLoadMoreBtn) return;
+      const remaining = this.sidebarChannelsView.length - this.sidebarVisibleCount;
+      if (remaining > 0) {
+        this.sidebarLoadMoreBtn.style.display = 'inline-flex';
+        this.sidebarLoadMoreBtn.textContent = `Load More (${remaining})`;
+      } else {
+        this.sidebarLoadMoreBtn.style.display = 'none';
+      }
+    }
+
+    renderPlayerChannelList(channels) {
+      if (!this.playerChannelList) return;
+      this.sidebarChannelsView = channels;
+      const visible = channels.slice(0, this.sidebarVisibleCount || channels.length);
+
+      this.playerChannelList.innerHTML = '';
+      if (this.channelCount) this.channelCount.textContent = String(channels.length);
+
+      if (channels.length === 0) {
+        const empty = U.createSafeElement('div', 'no-channels-message');
+        empty.appendChild(U.createSafeElement('i', 'fas fa-search'));
+        const label =
+          this.sidebarMode === 'favorites'
+            ? 'No favorites saved yet'
+            : this.sidebarMode === 'recent'
+              ? 'No recently watched channels'
+              : 'No channels found';
+        empty.appendChild(U.createSafeElement('p', '', label));
+        this.playerChannelList.appendChild(empty);
+        this.updateSidebarLoadMoreButton();
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      visible.forEach((channel) => {
+        const isActive = this.currentChannel && this.currentChannel.url === channel.url;
+        const item = U.createSafeElement('div', `channel-list-item${isActive ? ' active' : ''}`);
+
+        const logoWrap = U.createSafeElement('div', 'channel-logo-small');
+        logoWrap.style.background = U.getGroupColor(channel.group);
+        const initialSpan = U.createSafeElement('span', '', (channel.name || 'T').charAt(0).toUpperCase());
+        logoWrap.appendChild(initialSpan);
+
+        const safeLogo = U.sanitizeHttpUrl(channel.logo);
+        if (safeLogo) {
+          const img = document.createElement('img');
+          img.src = safeLogo;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.addEventListener('error', () => img.remove());
+          logoWrap.appendChild(img);
         }
+
+        const info = U.createSafeElement('div', 'channel-info-small');
+        info.append(
+          U.createSafeElement('h5', '', channel.name || 'Unknown Channel'),
+          U.createSafeElement('p', '', channel.group || 'General')
+        );
+
+        item.append(logoWrap, info);
+
+        if (this.settings.probeStatus) {
+          const status = this.getChannelStatus(channel.url);
+          const badge = U.createSafeElement('span', `channel-live-badge status-${status}`);
+          badge.dataset.channelKey = U.hashString(channel.url || '');
+          badge.textContent = status === 'live' ? 'LIVE' : status === 'dead' ? 'OFF' : '...';
+          item.appendChild(badge);
+        }
+
+        if (isActive) {
+          const indicator = U.createSafeElement('div', 'play-indicator');
+          indicator.appendChild(U.createSafeElement('i', 'fas fa-play'));
+          item.appendChild(indicator);
+        }
+
+        item.addEventListener('click', () => this.playChannelObject(channel));
+        frag.appendChild(item);
+      });
+
+      this.playerChannelList.appendChild(frag);
+      this.updateSidebarLoadMoreButton();
+      this.queueStatusChecks(visible.slice(0, 16));
     }
 
-    getChannelStatus(url = '') {
-        const entry = this.channelStatusCache[url];
-        if (!entry) return 'checking';
-        if ((Date.now() - entry.checkedAt) > this.channelStatusTtlMs) return 'checking';
-        return entry.state === 'live' ? 'live' : 'dead';
+    playChannelObject(channel) {
+      if (!channel || !channel.url) return;
+      const realIndex = this.channels.findIndex((c) => c.url === channel.url);
+      this.currentChannelIndex = realIndex;
+      this.currentChannel = channel;
+      U.addRecentChannel({ ...channel, playlist: channel.playlist || this.activePlaylistType });
+      this.updateChannelInfo(channel);
+      this.updateSidebarInfo(channel);
+      this.updateProgramPanel(channel);
+      this.renderPlayerChannelList(this.sidebarChannelsView);
+      this.loadChannel(channel.url, channel);
     }
 
-    queueVisibleChannelStatusChecks(channels = []) {
-        channels.forEach((channel) => {
-            if (!channel || !channel.url) return;
-            const cached = this.channelStatusCache[channel.url];
-            const fresh = cached && ((Date.now() - cached.checkedAt) <= this.channelStatusTtlMs);
-            if (fresh || this.statusProbeInFlight.has(channel.url)) return;
-            this.statusProbeInFlight.add(channel.url);
-            this.statusProbeQueue.push(channel.url);
+    selectChannel(realIndex) {
+      if (realIndex < 0 || realIndex >= this.channels.length) return;
+      this.playChannelObject(this.channels[realIndex]);
+    }
+
+    updateChannelInfo(channel) {
+      if (this.currentChannelName) this.currentChannelName.textContent = channel.name || 'Channel';
+      if (this.currentChannelGroup) this.currentChannelGroup.textContent = channel.group || 'General';
+      if (this.channelResolution) this.channelResolution.textContent = channel.resolution || 'LIVE';
+      if (this.channelCategory) this.channelCategory.textContent = 'LIVE';
+      this.updateCurrentFavButton(U.isFavorite(channel.url));
+    }
+
+    updateCurrentFavButton(active) {
+      if (!this.currentFavBtn) return;
+      this.currentFavBtn.style.display = this.currentChannel ? 'inline-flex' : 'none';
+      this.currentFavBtn.classList.toggle('active', active);
+      const icon = this.currentFavBtn.querySelector('i');
+      if (icon) icon.className = active ? 'fas fa-heart' : 'far fa-heart';
+    }
+
+    updateSidebarInfo(channel) {
+      if (this.sidebarChannelName) this.sidebarChannelName.textContent = channel.name || 'Channel';
+      if (this.sidebarChannelInfo) {
+        this.sidebarChannelInfo.textContent = `${channel.group || 'General'} • ${channel.resolution || 'LIVE'}`;
+      }
+      if (this.sidebarChannelLogo) {
+        const safeLogo = U.sanitizeHttpUrl(channel.logo);
+        if (safeLogo) {
+          this.sidebarChannelLogo.src = safeLogo;
+          this.sidebarChannelLogo.style.display = 'block';
+          this.sidebarChannelLogo.onerror = () => {
+            this.sidebarChannelLogo.style.display = 'none';
+          };
+        } else {
+          this.sidebarChannelLogo.style.display = 'none';
+        }
+      }
+    }
+
+    updateProgramPanel(channel) {
+      this.currentSidebarChannel = channel;
+      this.channelStartedAt = Date.now();
+      this.renderProgramPanel();
+      if (this.programTicker) clearInterval(this.programTicker);
+      this.programTicker = setInterval(() => this.renderProgramPanel(), 1000);
+    }
+
+    renderProgramPanel() {
+      const channel = this.currentSidebarChannel;
+      if (!channel) return;
+      const now = new Date();
+      const slotStart = new Date(now);
+      slotStart.setMinutes(0, 0, 0);
+      const slotEnd = new Date(slotStart.getTime() + 3600000);
+      const progress = Math.max(0, Math.min(100, ((now.getTime() - slotStart.getTime()) / 3600000) * 100));
+      const remainingMin = Math.max(0, Math.ceil((slotEnd.getTime() - now.getTime()) / 60000));
+
+      if (this.programCurrentEl) this.programCurrentEl.textContent = this.getEstimatedProgramTitle(channel, 0);
+      if (this.programSlotEl) this.programSlotEl.textContent = `${this.formatTime(slotStart)} - ${this.formatTime(slotEnd)}`;
+      if (this.programNextEl) this.programNextEl.textContent = this.getEstimatedProgramTitle(channel, 1);
+      if (this.programRemainingEl) this.programRemainingEl.textContent = `Remaining: ${remainingMin}m`;
+      if (this.programProgressFillEl) this.programProgressFillEl.style.width = `${progress}%`;
+      if (this.sessionDurationEl) this.sessionDurationEl.textContent = this.formatDuration(Date.now() - (this.channelStartedAt || Date.now()));
+      if (this.streamFormatEl) this.streamFormatEl.textContent = this.getStreamFormat(channel.url);
+      if (this.streamSourceEl) this.streamSourceEl.textContent = this.getSourceHost(channel.url);
+    }
+
+    getEstimatedProgramTitle(channel, offset) {
+      const group = (channel.group || 'General').toLowerCase();
+      let pool = ['Live Broadcast', 'Special Program', 'Prime Slot', 'Featured Stream'];
+      if (group.includes('news') || group.includes('tg')) pool = ['Live Bulletin', 'Prime Debate', 'Top Headlines', 'Breaking Desk'];
+      else if (group.includes('sport')) pool = ['Live Match Center', 'Sports Roundup', 'Highlights Show', 'Post Match Analysis'];
+      else if (group.includes('music') || group.includes('radio')) pool = ['Music Mix Live', 'Top Charts', 'Retro Beats', 'Live Requests'];
+      else if (group.includes('movie') || group.includes('cine')) pool = ['Movie Showcase', 'Cinema Express', 'Blockbuster Hour', 'Late Night Cinema'];
+      else if (group.includes('kid') || group.includes('cartoon')) pool = ['Kids Fun Time', 'Cartoon Express', 'Family Hour', 'Adventure Time'];
+      const hash = (channel.name || '').split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+      return pool[(new Date().getHours() + hash + offset) % pool.length];
+    }
+
+    formatTime(d) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    formatDuration(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      return [
+        Math.floor(total / 3600),
+        Math.floor((total % 3600) / 60),
+        total % 60
+      ].map((n) => String(n).padStart(2, '0')).join(':');
+    }
+
+    getStreamFormat(url = '') {
+      if (U.isYoutubeUrl(url)) return 'YouTube Live';
+      const clean = url.split('?')[0].toLowerCase();
+      if (clean.includes('.m3u8')) return 'HLS (.m3u8)';
+      if (clean.includes('.mp4')) return 'MP4';
+      if (clean.includes('.ts')) return 'MPEG-TS';
+      if (clean.includes('.webm')) return 'WebM';
+      if (clean.includes('relinker')) return 'Redirect / HLS';
+      return 'Live Stream';
+    }
+
+    getSourceHost(url = '') {
+      try {
+        return new URL(url).hostname || '--';
+      } catch {
+        return '--';
+      }
+    }
+
+    cancelAutoSkip() {
+      if (this.autoSkipTimer) {
+        clearTimeout(this.autoSkipTimer);
+        this.autoSkipTimer = null;
+      }
+    }
+
+    scheduleAutoSkip() {
+      this.cancelAutoSkip();
+      if (!this.settings.autoSkip || this.channels.length < 2) return;
+      this.autoSkipTimer = setTimeout(() => {
+        this.autoSkipTimer = null;
+        this.nextChannel();
+      }, 2500);
+    }
+
+    loadChannel(url, channel = null, options = {}) {
+      this.cancelAutoSkip();
+      const safeUrl = U.sanitizeHttpUrl(url);
+      if (!safeUrl) {
+        this.showLoading(false);
+        this.showError('Invalid stream URL.');
+        return;
+      }
+
+      if (U.isYoutubeUrl(safeUrl)) {
+        this.loadYoutubeChannel(safeUrl);
+        return;
+      }
+
+      this.isYoutubeMode = false;
+      if (this.youtubeContainer) {
+        this.youtubeContainer.style.display = 'none';
+        this.youtubeContainer.innerHTML = '';
+      }
+      this.videoPlayer.style.display = 'block';
+      this.showLoading(true);
+
+      const {
+        forceDirect = false,
+        forceRelay = false,
+        allowFallback = true
+      } = options;
+
+      const relayRequired = this.requiresRelay(safeUrl);
+      const relayMode = this.settings.relayMode;
+      let usingRelay = false;
+
+      if (forceRelay && this.relayEnabled) {
+        usingRelay = true;
+      } else if (!forceDirect && this.relayEnabled && relayMode !== 'off') {
+        if (relayMode === 'always' || relayRequired || this.isElectron()) {
+          usingRelay = true;
+        }
+      }
+
+      if (relayRequired && !usingRelay) {
+        this.showLoading(false);
+        this.showError('This channel uses HTTP and requires the relay on HTTPS pages.');
+        return;
+      }
+
+      const playbackUrl = usingRelay ? U.buildRelayUrl(safeUrl, this.relayEndpoint) : safeUrl;
+      const video = this.videoPlayer;
+      const loadToken = ++this.channelLoadToken;
+      let networkRetries = 0;
+
+      video.pause();
+      if (this.currentHls) {
+        this.currentHls.destroy();
+        this.currentHls = null;
+      }
+
+      if (window.Hls && window.Hls.isSupported()) {
+        const hls = new window.Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          backBufferLength: 60
         });
-        this.runChannelStatusWorkers();
-    }
+        this.currentHls = hls;
+        hls.loadSource(playbackUrl);
+        hls.attachMedia(video);
 
-    runChannelStatusWorkers() {
-        while (this.statusProbeWorkers < this.maxStatusProbeWorkers && this.statusProbeQueue.length > 0) {
-            const url = this.statusProbeQueue.shift();
-            this.statusProbeWorkers += 1;
-            this.probeChannelStatus(url)
-                .catch(() => this.setChannelStatus(url, 'dead'))
-                .finally(() => {
-                    this.statusProbeWorkers -= 1;
-                    this.statusProbeInFlight.delete(url);
-                    this.runChannelStatusWorkers();
-                });
-        }
-    }
+        hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+          if (loadToken !== this.channelLoadToken || hls !== this.currentHls) return;
+          const p = video.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              if (loadToken === this.channelLoadToken) this.showLoading(false);
+            }).catch((err) => {
+              if (loadToken !== this.channelLoadToken) return;
+              if (err && err.name === 'AbortError') return;
+              this.showLoading(false);
+            });
+          } else {
+            this.showLoading(false);
+          }
+        });
 
-    async probeChannelStatus(url) {
-        const target = this.buildProbeUrl(url);
-        if (!target) {
-            this.setChannelStatus(url, 'dead');
-            return;
-        }
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort('timeout'), 6000);
-        try {
-            const response = await fetch(target, { cache: 'no-store', signal: controller.signal });
-            this.setChannelStatus(url, response.ok ? 'live' : 'dead');
-        } catch (error) {
-            this.setChannelStatus(url, 'dead');
-        } finally {
-            clearTimeout(timeout);
-        }
-    }
+        hls.on(window.Hls.Events.ERROR, (_event, data) => {
+          if (loadToken !== this.channelLoadToken || !data || !data.fatal) return;
+          const responseCode = data.response ? data.response.code : null;
 
-    buildProbeUrl(url) {
-        if (!url) return null;
-        if (this.relayEnabled && this.isHttpStreamUrl(url)) {
-            return this.buildRelayUrl(url);
-        }
-        if (window.location.protocol === 'https:' && /^http:\/\//i.test(url)) {
-            return null;
-        }
-        return url;
-    }
-
-    setChannelStatus(url, state) {
-        this.channelStatusCache[url] = {
-            state,
-            checkedAt: Date.now()
-        };
-        this.saveChannelStatusCache();
-        this.updateChannelStatusBadge(url, state);
-    }
-
-    updateChannelStatusBadge(url, state) {
-        const key = encodeURIComponent(url || '');
-        const badges = document.querySelectorAll(`.channel-live-badge[data-channel-key="${key}"]`);
-        badges.forEach((badge) => {
-            badge.classList.remove('status-live', 'status-dead', 'status-checking');
-            if (state === 'live') {
-                badge.classList.add('status-live');
-                badge.textContent = 'LIVE';
-            } else if (state === 'dead') {
-                badge.classList.add('status-dead');
-                badge.textContent = 'DEAD';
-            } else {
-                badge.classList.add('status-checking');
-                badge.textContent = '...';
+          if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+            if (allowFallback && !usingRelay && this.relayEnabled && relayMode !== 'off') {
+              this.loadChannel(safeUrl, channel, { forceRelay: true, allowFallback: false });
+              return;
             }
+            if (allowFallback && usingRelay && !relayRequired && (responseCode === 401 || responseCode === 403 || responseCode === 404 || responseCode >= 500)) {
+              this.loadChannel(safeUrl, channel, { forceDirect: true, allowFallback: false });
+              return;
+            }
+            if (networkRetries < this.maxNetworkRetries) {
+              networkRetries += 1;
+              hls.startLoad();
+              return;
+            }
+          } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+            return;
+          }
+
+          this.showLoading(false);
+          this.showError(this.classifyErrorMessage(data, safeUrl, channel));
+          this.scheduleAutoSkip();
         });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = playbackUrl;
+        video.addEventListener('loadedmetadata', () => {
+          if (loadToken !== this.channelLoadToken) return;
+          const p = video.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+          this.showLoading(false);
+        }, { once: true });
+      } else {
+        this.showLoading(false);
+        this.showError('HLS streams are not supported in this browser.');
+      }
     }
 
-    isCrossOriginHttpUrl(url) {
-        try {
-            const parsed = new URL(url);
-            return ['http:', 'https:'].includes(parsed.protocol) && parsed.origin !== window.location.origin;
-        } catch (error) {
-            return false;
-        }
+    classifyErrorMessage(data, streamUrl, channel) {
+      const name = (channel && channel.name) || 'This channel';
+      const code = data && data.response ? data.response.code : null;
+      const details = String((data && data.details) || '').toLowerCase();
+      if (this.requiresRelay(streamUrl) && !this.relayEnabled) {
+        return `${name} uses HTTP-only and cannot play directly on HTTPS.`;
+      }
+      if (code === 401 || code === 403) {
+        return `${name} denied access (${code}). It may be geo-blocked or blocking relay IPs.`;
+      }
+      if (details.includes('manifestloadtimeout')) {
+        return `${name} timed out while loading.`;
+      }
+      if (details.includes('manifestloaderror') && (code === 0 || code === null)) {
+        return `${name} was blocked by CORS or network error.`;
+      }
+      return `${name} failed to load. Stream may be offline or geo-restricted.`;
     }
 
-    isHttpStreamUrl(url) {
-        if (!url) return false;
-        try {
-            const parsed = new URL(url);
-            return ['http:', 'https:'].includes(parsed.protocol);
-        } catch (error) {
-            return false;
-        }
+    loadYoutubeChannel(url) {
+      const match = url.match(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
+      const videoId = match && match[2] && match[2].length === 11 ? match[2] : null;
+      if (!videoId) {
+        this.showError('Invalid YouTube URL.');
+        this.showLoading(false);
+        return;
+      }
+
+      if (this.currentHls) {
+        this.currentHls.destroy();
+        this.currentHls = null;
+      }
+      this.videoPlayer.pause();
+      this.videoPlayer.style.display = 'none';
+      this.isYoutubeMode = true;
+      this.isPlaying = true;
+
+      if (this.youtubeContainer) {
+        this.youtubeContainer.innerHTML = '';
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&controls=1&rel=0&playsinline=1`;
+        iframe.title = 'YouTube video player';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.allowFullscreen = true;
+        iframe.style.width = '100%';
+        iframe.style.height = '100%';
+        iframe.style.border = '0';
+        this.youtubeContainer.appendChild(iframe);
+        this.youtubeContainer.style.display = 'block';
+      }
+
+      this.showLoading(false);
+      this.setControlsOverlayVisible(true, true);
     }
 
     requiresRelay(url) {
-        if (window.location.protocol !== 'https:') return false;
-        return /^http:\/\//i.test(url || '');
-    }
-
-    shouldRelayUrl(url, forceDirect = false, forceRelay = false) {
-        if (forceDirect) {
-            return false;
-        }
-        if (!this.relayEnabled) {
-            return false;
-        }
-        if (forceRelay) {
-            return true;
-        }
-        
-        // In Electron with web security disabled, we can play HTTP streams directly.
-        // Direct connection is preferred over relay to avoid overhead and potential proxy blocking.
-        if (this.isElectron() && this.isHttpStreamUrl(url)) {
-            return false;
-        }
-
-        return this.isHttpStreamUrl(url);
-    }
-
-    buildRelayUrl(url) {
-        const separator = this.relayEndpoint.includes('?') ? '&' : '?';
-        return `${this.relayEndpoint}${separator}url=${encodeURIComponent(url)}`;
-    }
-
-    shouldFallbackToDirect(data) {
-        const details = (data && data.details ? String(data.details) : '').toLowerCase();
-        const responseCode = data && data.response ? data.response.code : null;
-        return (
-            details.includes('manifestloaderror') &&
-            (responseCode === 404 || responseCode === 500 || responseCode === 502 || responseCode === 503 || responseCode === 504)
-        );
-    }
-
-    classifyPlaybackError(data, streamUrl, channel) {
-        const channelName = channel && channel.name ? channel.name : 'This channel';
-        const details = (data && data.details ? String(data.details) : '').toLowerCase();
-        const responseCode = data && data.response ? data.response.code : null;
-        const isCrossOrigin = (() => {
-            try {
-                return new URL(streamUrl).origin !== window.location.origin;
-            } catch (error) {
-                return true;
-            }
-        })();
-
-        if (this.isMixedContentUrl(streamUrl)) {
-            return {
-                blockRetry: true,
-                message: `${channelName} is HTTP-only and blocked on HTTPS pages.`
-            };
-        }
-
-        // Cross-origin manifest load failures with status 0 are commonly CORS blocks.
-        if (details.includes('manifestloaderror') && isCrossOrigin && (responseCode === 0 || responseCode === null)) {
-            return {
-                blockRetry: true,
-                message: `${channelName} is blocked by CORS or geo restrictions in web browsers (may still work in VLC).`
-            };
-        }
-
-        if (details.includes('manifestloaderror') && (responseCode === 401 || responseCode === 403)) {
-            return {
-                blockRetry: true,
-                message: `${channelName} was denied by upstream server (401/403). This source likely blocks relay datacenter traffic.`
-            };
-        }
-
-        if (details.includes('manifestloadtimeout')) {
-            return {
-                blockRetry: false,
-                message: `${channelName} timed out while loading. Try again or choose another channel.`
-            };
-        }
-
-        return {
-            blockRetry: false,
-            message: `${channelName} failed to load. Stream may be offline, geo-blocked, or browser-restricted.`
-        };
-    }
-
-    togglePlayPause() {
-        if (this.videoPlayer.paused) {
-            const playPromise = this.videoPlayer.play();
-            if (playPromise && typeof playPromise.catch === 'function') {
-                playPromise.catch((error) => {
-                    if (error && error.name === 'AbortError') {
-                        console.log('Manual play interrupted by source change');
-                        return;
-                    }
-                    console.log('Play request failed:', error);
-                });
-            }
-        } else {
-            this.videoPlayer.pause();
-        }
-    }
-
-    previousChannel() {
-        if (this.channels.length === 0) return;
-        const newIndex = this.currentChannelIndex <= 0 ? this.channels.length - 1 : this.currentChannelIndex - 1;
-        this.selectChannel(newIndex);
-    }
-
-    nextChannel() {
-        if (this.channels.length === 0) return;
-        const newIndex = this.currentChannelIndex >= this.channels.length - 1 ? 0 : this.currentChannelIndex + 1;
-        this.selectChannel(newIndex);
-    }
-
-    setVolume(value) {
-        const volume = value / 100;
-        this.videoPlayer.volume = volume;
-        this.lastVolume = volume;
-        
-        if (volume > 0) {
-            this.isMuted = false;
-            this.muteToggleBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
-        } else {
-            this.isMuted = true;
-            this.muteToggleBtn.innerHTML = '<i class="fas fa-volume-mute"></i>';
-        }
-    }
-
-    toggleMute() {
-        if (this.isMuted) {
-            this.videoPlayer.volume = this.lastVolume > 0 ? this.lastVolume : 0.8;
-            this.volumeSlider.value = this.videoPlayer.volume * 100;
-            this.muteToggleBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
-            this.isMuted = false;
-        } else {
-            this.lastVolume = this.videoPlayer.volume;
-            this.videoPlayer.volume = 0;
-            this.volumeSlider.value = 0;
-            this.muteToggleBtn.innerHTML = '<i class="fas fa-volume-mute"></i>';
-            this.isMuted = true;
-        }
-    }
-
-    updateProgress() {
-        if (this.videoPlayer.duration) {
-            const percent = (this.videoPlayer.currentTime / this.videoPlayer.duration) * 100;
-            this.progressBar.style.width = percent + '%';
-        }
-    }
-
-    isSidebarOpen() {
-        return !!(this.sidebar && this.sidebar.classList.contains('open'));
-    }
-
-    toggleSidebar(forceOpen = null) {
-        if (!this.sidebar) {
-            console.error('❌ Sidebar element not found');
-            return;
-        }
-
-        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !this.isSidebarOpen();
-        this.sidebar.classList.toggle('open', shouldOpen);
-
-        if (shouldOpen && this.sidebarSearch) {
-            setTimeout(() => this.sidebarSearch.focus(), 60);
-        }
-    }
-
-    filterChannels(searchTerm) {
-        const term = searchTerm.toLowerCase();
-        this.filteredChannels = this.channels.filter(channel =>
-            channel.name.toLowerCase().includes(term) ||
-            channel.group.toLowerCase().includes(term)
-        );
-        this.renderChannelGrid(this.filteredChannels);
-    }
-
-    filterByCategory(category) {
-        this.filteredChannels = category === 'all' 
-            ? this.channels 
-            : this.channels.filter(channel => channel.group === category);
-        this.renderChannelGrid(this.filteredChannels);
-    }
-
-    handleKeyboard(event) {
-        // Allow escape to close sidebar without triggering player shortcuts.
-        if (event.key === 'Escape' && this.isSidebarOpen()) {
-            this.toggleSidebar(false);
-            return;
-        }
-
-        // Handle escape key to exit fullscreen
-        if (event.key === 'Escape' && document.fullscreenElement) {
-            document.exitFullscreen();
-            return;
-        }
-
-        // Disable all media shortcuts while sidebar is open.
-        if (this.isSidebarOpen()) {
-            return;
-        }
-
-        // Don't hijack keys while typing in form controls.
-        const activeEl = document.activeElement;
-        const isTyping = !!activeEl && (
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
-            activeEl.isContentEditable
-        );
-        if (isTyping) {
-            return;
-        }
-        
-        // Prevent default for media keys
-        if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'm'].includes(event.key)) {
-            event.preventDefault();
-        }
-
-        switch(event.key) {
-            case ' ':
-                this.togglePlayPause();
-                break;
-            case 'ArrowLeft':
-                this.previousChannel();
-                break;
-            case 'ArrowRight':
-                this.nextChannel();
-                break;
-            case 'ArrowUp':
-                this.adjustVolume(5);
-                break;
-            case 'ArrowDown':
-                this.adjustVolume(-5);
-                break;
-            case 'm':
-            case 'M':
-                this.toggleMute();
-                break;
-            case 'f':
-            case 'F':
-                this.toggleFullscreen();
-                break;
-            case 'p':
-            case 'P':
-                this.togglePiP();
-                break;
-            case 't':
-            case 'T':
-                this.toggleTheaterMode();
-                break;
-        }
-    }
-
-    adjustVolume(change) {
-        const currentVolume = parseInt(this.volumeSlider.value);
-        const newVolume = Math.max(0, Math.min(100, currentVolume + change));
-        this.volumeSlider.value = newVolume;
-        this.setVolume(newVolume);
-    }
-
-    onFullscreenChange() {
-        const isFullscreen = !!document.fullscreenElement;
-        const fullscreenIcon = this.fullscreenBtn.querySelector('i');
-        
-        if (isFullscreen) {
-            // Enter fullscreen - hide all UI elements except video
-            document.body.classList.add('fullscreen-active');
-            fullscreenIcon.className = 'fas fa-compress';
-            console.log('Entered fullscreen mode');
-        } else {
-            // Exit fullscreen - restore UI elements
-            document.body.classList.remove('fullscreen-active');
-            fullscreenIcon.className = 'fas fa-expand';
-            console.log('Exited fullscreen mode');
-        }
-    }
-
-    toggleFullscreen() {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(err => {
-                console.log('Fullscreen error:', err);
-            });
-        } else {
-            document.exitFullscreen();
-        }
-    }
-
-    async togglePiP() {
-        if (!this.videoPlayer || !document.pictureInPictureEnabled) {
-            this.showError('Picture-in-Picture is not supported in this browser.');
-            return;
-        }
-
-        try {
-            if (document.pictureInPictureElement) {
-                await document.exitPictureInPicture();
-                if (this.pipBtn) this.pipBtn.classList.remove('active');
-            } else {
-                await this.videoPlayer.requestPictureInPicture();
-                if (this.pipBtn) this.pipBtn.classList.add('active');
-            }
-        } catch (error) {
-            console.error('PiP error:', error);
-            this.showError('Unable to toggle Picture-in-Picture.');
-        }
-    }
-
-    toggleTheaterMode() {
-        this.isTheaterMode = !this.isTheaterMode;
-        document.body.classList.toggle('theater-mode', this.isTheaterMode);
-        if (this.theaterBtn) {
-            this.theaterBtn.classList.toggle('active', this.isTheaterMode);
-        }
-    }
-
-    handleScroll() {
-        // Parallax effect for hero section
-        const scrolled = window.pageYOffset;
-        const hero = document.querySelector('.hero-section');
-        if (hero) {
-            hero.style.transform = `translateY(${scrolled * 0.5}px)`;
-        }
-    }
-
-    promptForCustomUrl() {
-        const url = prompt('Enter a stream URL (YouTube, m3u8, mp4, etc.):');
-        if (url && url.trim()) {
-            const cleanUrl = url.trim();
-            console.log('🔗 Playing custom URL:', cleanUrl);
-            
-            const customChannel = {
-                name: 'Custom Stream',
-                group: 'User Input',
-                logo: '',
-                resolution: 'LIVE',
-                url: cleanUrl,
-                id: 'custom-' + Date.now()
-            };
-
-            this.currentChannelIndex = -1;
-            this.updateChannelInfo(customChannel);
-            this.updateSidebarInfo(customChannel);
-            this.updateProgramPanel(customChannel);
-            this.loadChannel(cleanUrl, customChannel);
-            
-            // Close sidebar on mobile
-            if (window.innerWidth <= 768) {
-                this.toggleSidebar(false);
-            }
-        }
-    }
-
-    // Event handlers
-    onPlay() {
-        this.isPlaying = true;
-        if (this.videoWrapper) {
-            this.videoWrapper.classList.remove('is-paused');
-        }
-        this.setControlsOverlayVisible(true, true);
-        const playIcon = this.playPauseBtn.querySelector('i');
-        playIcon.className = 'fas fa-pause';
-        this.showLoading(false);
-        console.log('Channel playing successfully');
-    }
-
-    onPause() {
-        this.isPlaying = false;
-        if (this.videoWrapper) {
-            this.videoWrapper.classList.add('is-paused');
-        }
-        this.setControlsOverlayVisible(true, true);
-        const playIcon = this.playPauseBtn.querySelector('i');
-        playIcon.className = 'fas fa-play';
-    }
-
-    onError(event) {
-        console.error('Video error:', event);
-        this.showLoading(false);
-        this.showError('Failed to load channel. This stream may be offline or geo-restricted.');
-        
-        // Try next channel automatically
-        setTimeout(() => {
-            if (this.channels.length > 1) {
-                console.log('Attempting next channel...');
-                this.nextChannel();
-            }
-        }, 2000);
-    }
-
-    onLoadStart() {
-        this.showLoading(true);
-    }
-
-    onCanPlay() {
-        this.showLoading(false);
-        this.setControlsOverlayVisible(true, true);
-    }
-
-    showLoading(show) {
-        if (show) {
-            this.loadingOverlay.classList.add('active');
-        } else {
-            this.loadingOverlay.classList.remove('active');
-        }
-    }
-
-    showError(message) {
-        // Create error notification
-        const errorDiv = document.createElement('div');
-        errorDiv.className = 'error-notification';
-        errorDiv.innerHTML = `
-            <div style="
-                position: fixed;
-                top: 100px;
-                right: 20px;
-                background: #e50914;
-                color: white;
-                padding: 1rem 1.5rem;
-                border-radius: 8px;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-                z-index: 2000;
-                max-width: 300px;
-            ">
-                <strong><i class="fas fa-exclamation-circle"></i> Error</strong>
-                <p style="margin: 0.5rem 0 0;">${message}</p>
-            </div>
-        `;
-        
-        document.body.appendChild(errorDiv);
-        
-        // Auto-remove after 5 seconds
-        setTimeout(() => {
-            if (errorDiv.parentNode) {
-                errorDiv.parentNode.removeChild(errorDiv);
-            }
-        }, 5000);
-    }
-
-    // Detect if user is on mobile device
-    isMobileDevice() {
-        return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-               (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+      return window.location.protocol === 'https:' && /^http:\/\//i.test(url || '');
     }
 
     isElectron() {
-        return !!window.streamflixDesktop || /Electron/i.test(navigator.userAgent);
+      return Boolean(window.streamflixDesktop) || /Electron/i.test(navigator.userAgent);
     }
 
-    // Initialize mobile-specific features
+    togglePlayPause() {
+      if (this.isYoutubeMode) {
+        this.showError('Use the YouTube player controls directly for YouTube streams.', 'info');
+        return;
+      }
+      if (this.videoPlayer.paused) {
+        const p = this.videoPlayer.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } else {
+        this.videoPlayer.pause();
+      }
+    }
+
+    previousChannel() {
+      if (this.channels.length === 0) return;
+      const idx = this.currentChannelIndex <= 0 ? this.channels.length - 1 : this.currentChannelIndex - 1;
+      this.selectChannel(idx);
+    }
+
+    nextChannel() {
+      if (this.channels.length === 0) return;
+      const idx = this.currentChannelIndex >= this.channels.length - 1 ? 0 : this.currentChannelIndex + 1;
+      this.selectChannel(idx);
+    }
+
+    setVolume(value) {
+      if (this.isYoutubeMode) return;
+      const vol = Math.max(0, Math.min(1, Number(value) / 100));
+      this.videoPlayer.volume = vol;
+      this.lastVolume = vol;
+      this.isMuted = vol === 0;
+      if (this.muteToggleBtn) {
+        this.muteToggleBtn.innerHTML = this.isMuted
+          ? '<i class="fas fa-volume-mute"></i>'
+          : '<i class="fas fa-volume-up"></i>';
+      }
+    }
+
+    toggleMute() {
+      if (this.isYoutubeMode) return;
+      if (this.isMuted) {
+        const restore = this.lastVolume > 0 ? this.lastVolume : 0.8;
+        this.videoPlayer.volume = restore;
+        if (this.volumeSlider) this.volumeSlider.value = String(Math.round(restore * 100));
+        this.isMuted = false;
+      } else {
+        this.lastVolume = this.videoPlayer.volume;
+        this.videoPlayer.volume = 0;
+        if (this.volumeSlider) this.volumeSlider.value = '0';
+        this.isMuted = true;
+      }
+      if (this.muteToggleBtn) {
+        this.muteToggleBtn.innerHTML = this.isMuted
+          ? '<i class="fas fa-volume-mute"></i>'
+          : '<i class="fas fa-volume-up"></i>';
+      }
+    }
+
+    adjustVolume(delta) {
+      if (!this.volumeSlider || this.isYoutubeMode) return;
+      const next = Math.max(0, Math.min(100, Number(this.volumeSlider.value) + delta));
+      this.volumeSlider.value = String(next);
+      this.setVolume(next);
+    }
+
+    updateProgress() {
+      if (!this.progressBar || !Number.isFinite(this.videoPlayer.duration) || this.videoPlayer.duration <= 0) return;
+      this.progressBar.style.width = `${(this.videoPlayer.currentTime / this.videoPlayer.duration) * 100}%`;
+    }
+
+    isSidebarOpen() {
+      return Boolean(this.sidebar && this.sidebar.classList.contains('open'));
+    }
+
+    toggleSidebar(forceOpen = null) {
+      if (!this.sidebar) return;
+      const open = typeof forceOpen === 'boolean' ? forceOpen : !this.isSidebarOpen();
+      this.sidebar.classList.toggle('open', open);
+      if (open && this.sidebarSearch) {
+        setTimeout(() => this.sidebarSearch.focus(), 60);
+      }
+    }
+
+    toggleNowPlaying() {
+      if (!this.nowPlayingSection || !this.toggleNowPlayingBtn) return;
+      const collapsed = this.nowPlayingSection.classList.toggle('collapsed');
+      const icon = this.toggleNowPlayingBtn.querySelector('i');
+      if (icon) icon.className = collapsed ? 'fas fa-chevron-down' : 'fas fa-chevron-up';
+    }
+
+    toggleControlsOverlay() {
+      if (!this.videoWrapper) return;
+      const visible = this.videoWrapper.classList.contains('show-controls');
+      this.setControlsOverlayVisible(!visible, !visible);
+    }
+
+    setControlsOverlayVisible(visible, autoHide = false) {
+      if (!this.videoWrapper) return;
+      this.videoWrapper.classList.toggle('show-controls', visible);
+      if (this.controlsHideTimer) {
+        clearTimeout(this.controlsHideTimer);
+        this.controlsHideTimer = null;
+      }
+      if (visible && autoHide) {
+        this.controlsHideTimer = setTimeout(() => {
+          if (this.videoWrapper) this.videoWrapper.classList.remove('show-controls');
+          this.controlsHideTimer = null;
+        }, this.controlsHideDelay);
+      }
+    }
+
+    handleKeyboard(event) {
+      if (event.key === 'Escape') {
+        if (this.settingsModal && this.settingsModal.classList.contains('open')) {
+          this.toggleSettingsModal(false);
+          return;
+        }
+        if (this.isSidebarOpen()) {
+          this.toggleSidebar(false);
+          return;
+        }
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+          return;
+        }
+      }
+
+      if (this.isSidebarOpen() || (this.settingsModal && this.settingsModal.classList.contains('open'))) {
+        return;
+      }
+
+      const active = document.activeElement;
+      if (active && (['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName) || active.isContentEditable)) {
+        return;
+      }
+
+      const key = event.key;
+      if ([' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'm', 'M', 'f', 'F', 'p', 'P', 't', 'T'].includes(key)) {
+        event.preventDefault();
+      }
+
+      switch (key) {
+        case ' ': this.togglePlayPause(); break;
+        case 'ArrowLeft': this.previousChannel(); break;
+        case 'ArrowRight': this.nextChannel(); break;
+        case 'ArrowUp': this.adjustVolume(5); break;
+        case 'ArrowDown': this.adjustVolume(-5); break;
+        case 'm': case 'M': this.toggleMute(); break;
+        case 'f': case 'F': this.toggleFullscreen(); break;
+        case 'p': case 'P': this.togglePiP(); break;
+        case 't': case 'T': this.toggleTheaterMode(); break;
+      }
+    }
+
+    onFullscreenChange() {
+      const fs = Boolean(document.fullscreenElement);
+      document.body.classList.toggle('fullscreen-active', fs);
+      const icon = this.fullscreenBtn && this.fullscreenBtn.querySelector('i');
+      if (icon) icon.className = fs ? 'fas fa-compress' : 'fas fa-expand';
+    }
+
+    toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    async togglePiP() {
+      if (this.isYoutubeMode || !document.pictureInPictureEnabled) {
+        this.showError('Picture-in-Picture is not available for this stream.');
+        return;
+      }
+      try {
+        if (document.pictureInPictureElement) {
+          await document.exitPictureInPicture();
+          if (this.pipBtn) this.pipBtn.classList.remove('active');
+        } else {
+          await this.videoPlayer.requestPictureInPicture();
+          if (this.pipBtn) this.pipBtn.classList.add('active');
+        }
+      } catch {
+        this.showError('Unable to toggle Picture-in-Picture.');
+      }
+    }
+
+    toggleTheaterMode() {
+      document.body.classList.toggle('theater-mode');
+      if (this.theaterBtn) this.theaterBtn.classList.toggle('active', document.body.classList.contains('theater-mode'));
+    }
+
+    promptForCustomUrl() {
+      const raw = prompt('Enter a stream URL (YouTube, .m3u8, .mp4, etc.):');
+      if (!raw) return;
+      const cleanUrl = U.sanitizeHttpUrl(raw);
+      if (!cleanUrl) {
+        this.showError('Please enter a valid http:// or https:// URL.');
+        return;
+      }
+      this.playChannelObject({
+        id: U.hashString(cleanUrl),
+        name: 'Custom Stream',
+        group: 'User Input',
+        logo: '',
+        resolution: 'LIVE',
+        url: cleanUrl,
+        playlist: this.activePlaylistType
+      });
+      if (window.innerWidth <= 768) this.toggleSidebar(false);
+    }
+
+    getChannelStatus(url) {
+      const entry = this.channelStatusCache[url];
+      if (!entry) return 'checking';
+      if (Date.now() - entry.checkedAt > U.STATUS_TTL_MS) return 'checking';
+      return entry.state === 'live' ? 'live' : 'dead';
+    }
+
+    queueStatusChecks(channels) {
+      if (!this.settings.probeStatus || !Array.isArray(channels)) return;
+      channels.forEach((ch) => {
+        if (!ch || !ch.url) return;
+        if (U.isYoutubeUrl(ch.url)) {
+          this.setChannelStatus(ch.url, 'live');
+          return;
+        }
+        const entry = this.channelStatusCache[ch.url];
+        if ((entry && Date.now() - entry.checkedAt <= U.STATUS_TTL_MS) || this.statusProbeInFlight.has(ch.url)) {
+          return;
+        }
+        this.statusProbeInFlight.add(ch.url);
+        this.statusProbeQueue.push(ch.url);
+      });
+      this.runStatusWorkers();
+    }
+
+    runStatusWorkers() {
+      while (this.statusProbeWorkers < this.maxStatusProbeWorkers && this.statusProbeQueue.length > 0) {
+        const url = this.statusProbeQueue.shift();
+        this.statusProbeWorkers += 1;
+        this.probeChannelStatus(url)
+          .catch(() => this.setChannelStatus(url, 'dead'))
+          .finally(() => {
+            this.statusProbeWorkers -= 1;
+            this.statusProbeInFlight.delete(url);
+            this.runStatusWorkers();
+          });
+      }
+    }
+
+    async probeChannelStatus(url) {
+      const isMixed = this.requiresRelay(url);
+      const useRelay = this.relayEnabled && (this.settings.relayMode === 'always' || isMixed);
+      const target = useRelay ? U.buildRelayUrl(url, this.relayEndpoint) : isMixed ? null : url;
+      if (!target) {
+        this.setChannelStatus(url, 'dead');
+        return;
+      }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      try {
+        let res = await fetch(target, { method: 'HEAD', cache: 'no-store', signal: controller.signal });
+        if (res.status === 405 || res.status === 501) {
+          res = await fetch(target, {
+            method: 'GET',
+            headers: { Range: 'bytes=0-0' },
+            cache: 'no-store',
+            signal: controller.signal
+          });
+        }
+        this.setChannelStatus(url, res.ok || res.status === 206 ? 'live' : 'dead');
+      } catch {
+        this.setChannelStatus(url, 'dead');
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    setChannelStatus(url, state) {
+      this.channelStatusCache[url] = { state, checkedAt: Date.now() };
+      const pruned = U.pruneStatusCache(this.channelStatusCache);
+      this.channelStatusCache = pruned;
+      U.safeSetJson(U.STORAGE_KEYS.statusCache, pruned);
+
+      const key = U.hashString(url || '');
+      document.querySelectorAll(`.channel-live-badge[data-channel-key="${key}"]`).forEach((badge) => {
+        badge.classList.remove('status-live', 'status-dead', 'status-checking');
+        badge.classList.add(`status-${state}`);
+        badge.textContent = state === 'live' ? 'LIVE' : state === 'dead' ? 'OFF' : '...';
+      });
+    }
+
+    onPlay() {
+      this.isPlaying = true;
+      if (this.videoWrapper) this.videoWrapper.classList.remove('is-paused');
+      this.setControlsOverlayVisible(true, true);
+      const icon = this.playPauseBtn && this.playPauseBtn.querySelector('i');
+      if (icon) icon.className = 'fas fa-pause';
+      this.showLoading(false);
+    }
+
+    onPause() {
+      this.isPlaying = false;
+      if (this.videoWrapper) this.videoWrapper.classList.add('is-paused');
+      this.setControlsOverlayVisible(true, true);
+      const icon = this.playPauseBtn && this.playPauseBtn.querySelector('i');
+      if (icon) icon.className = 'fas fa-play';
+    }
+
+    onVideoError() {
+      if (this.isYoutubeMode || !this.videoPlayer.getAttribute('src')) return;
+      this.showLoading(false);
+      this.showError('Failed to play this stream. It may be offline or geo-restricted.');
+      this.scheduleAutoSkip();
+    }
+
+    showLoading(show) {
+      if (this.loadingOverlay) this.loadingOverlay.classList.toggle('active', Boolean(show));
+    }
+
+    showError(message, kind = 'error') {
+      const toast = U.createSafeElement('div', `toast-notice toast-${kind}`);
+      const icon = U.createSafeElement('i', kind === 'info' ? 'fas fa-info-circle' : 'fas fa-exclamation-circle');
+      const text = U.createSafeElement('span', '', message);
+      toast.append(icon, text);
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 4500);
+    }
+
     initializeMobileFeatures() {
-        if (this.isMobileDevice()) {
-            console.log('Mobile device detected - optimizing controls');
-            
-            // Prevent double-tap zoom on controls
-            const controls = document.querySelector('.player-controls-overlay');
-            if (controls) {
-                controls.addEventListener('touchend', (e) => {
-                    const target = e.target.closest('button, input');
-                    if (target) {
-                        this.setControlsOverlayVisible(true, true);
-                        e.preventDefault();
-                        target.click();
-                    }
-                }, { passive: false });
-            }
-        }
+      const isMobile =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+        (window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+      if (!isMobile) return;
+      const controls = document.querySelector('.player-controls-overlay');
+      if (!controls) return;
+      controls.addEventListener('touchend', (e) => {
+        const target = e.target.closest('button');
+        if (!target) return;
+        this.setControlsOverlayVisible(true, true);
+      }, { passive: true });
     }
-}
+  }
 
-// Function to safely initialize player
-function initializeStreamFlixPlayer() {
-    console.log('🔍 Checking if player should be initialized...');
-    
-    // Multiple checks to ensure we're on the right page
-    const videoPlayer = document.getElementById('video-player');
-    const playerPage = document.querySelector('.video-player-page');
-    const playerContainer = document.querySelector('.player-container');
-    
-    console.log('Video player element:', videoPlayer);
-    console.log('Player page class:', playerPage);
-    console.log('Player container:', playerContainer);
-    
-    // Only initialize if we're definitely on the player page
-    if (videoPlayer && (playerPage || playerContainer)) {
-        console.log('🎬 StreamFlix Player Initializing...');
-        try {
-            window.netflixPlayer = new NetflixIPTVPlayer();
-            console.log('✅ StreamFlix Player Ready!');
-            return true;
-        } catch (error) {
-            console.error('❌ Player initialization failed:', error);
-            return false;
-        }
-    } else {
-        console.log('🏠 Not on player page or missing essential elements - skipping player initialization');
-        return false;
+  document.addEventListener('DOMContentLoaded', () => {
+    if (document.getElementById('video-player')) {
+      window.netflixPlayer = new NetflixIPTVPlayer();
     }
-}
-
-// Initialize when DOM is loaded
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('📄 DOM Content Loaded');
-    initializeStreamFlixPlayer();
-});
+  });
+})();

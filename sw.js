@@ -1,11 +1,17 @@
-const CACHE_NAME = 'streamflix-shell-v4';
+const CACHE_NAME = 'streamflix-shell-v5';
 const APP_SHELL = [
+  './',
   './index.html',
   './player.html',
+  './about.html',
+  './download.html',
+  './404.html',
   './css/netflix-style.css',
+  './js/utils.js',
   './js/homepage.js',
   './js/netflix-player.js',
   './js/pwa-register.js',
+  './playlists/iptvitaly.m3u',
   './assets/favicon.ico',
   './assets/favicon-16x16.png',
   './assets/favicon-32x32.png',
@@ -18,7 +24,7 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      await Promise.all(
+      await Promise.allSettled(
         APP_SHELL.map(async (asset) => {
           const response = await fetch(asset, { cache: 'no-cache' });
           if (response.ok && !response.redirected && response.type === 'basic') {
@@ -46,28 +52,18 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') {
-    return;
-  }
+  if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-
-  // Do not cache external IPTV playlists/streams; keep live requests fresh.
-  if (url.origin !== self.location.origin) {
-    return;
-  }
-
-  // Never cache API relay responses (stream chunks/manifests must stay fresh).
-  if (url.pathname.startsWith('/api/')) {
-    return;
-  }
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstNavigation(request));
     return;
   }
 
-  if (isVersionedStaticAsset(url.pathname)) {
+  if (isStaticAsset(url.pathname)) {
     event.respondWith(staleWhileRevalidateAsset(request));
     return;
   }
@@ -80,36 +76,23 @@ async function networkFirstNavigation(request) {
     const response = await fetch(request);
     await maybeCacheResponse(request, response);
     return response;
-  } catch (error) {
+  } catch {
     const cachedPage = await caches.match(request);
-    if (cachedPage) {
-      return cachedPage;
-    }
+    if (cachedPage) return cachedPage;
     const fallback = await caches.match('./index.html');
-    if (fallback) {
-      return fallback;
-    }
-    return Response.error();
+    return fallback || Response.error();
   }
 }
 
 async function maybeCacheResponse(request, response) {
   if (!response || !response.ok) return;
   if (response.redirected || response.type !== 'basic') return;
-
   const cache = await caches.open(CACHE_NAME);
   await cache.put(request, response.clone());
 }
 
-function isVersionedStaticAsset(pathname) {
-  return (
-    pathname.endsWith('.css') ||
-    pathname.endsWith('.js') ||
-    pathname.endsWith('.png') ||
-    pathname.endsWith('.ico') ||
-    pathname.endsWith('.webmanifest') ||
-    pathname.endsWith('.json')
-  );
+function isStaticAsset(pathname) {
+  return /\.(css|js|png|ico|svg|webmanifest|json|m3u)$/i.test(pathname);
 }
 
 async function staleWhileRevalidateAsset(request) {
@@ -121,16 +104,9 @@ async function staleWhileRevalidateAsset(request) {
     })
     .catch(() => null);
 
-  if (cached) {
-    return cached;
-  }
-
+  if (cached) return cached;
   const networkResponse = await networkFetch;
-  if (networkResponse) {
-    return networkResponse;
-  }
-
-  return Response.error();
+  return networkResponse || Response.error();
 }
 
 async function networkFirstAsset(request) {
@@ -138,11 +114,8 @@ async function networkFirstAsset(request) {
     const response = await fetch(request);
     await maybeCacheResponse(request, response);
     return response;
-  } catch (error) {
+  } catch {
     const cached = await caches.match(request);
-    if (cached) {
-      return cached;
-    }
-    return Response.error();
+    return cached || Response.error();
   }
 }

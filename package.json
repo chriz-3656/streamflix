@@ -1,15 +1,15 @@
 {
   "name": "streamflix",
-  "version": "2.3.0",
-  "description": "Netflix-style IPTV player with backend relay support for browser-safe streaming",
+  "version": "2.6.0",
+  "description": "Fast, lightweight IPTV player with hardened relay support for web and desktop streaming",
   "main": "desktop/main.js",
   "keywords": [
     "iptv",
     "streaming",
-    "netflix",
     "player",
     "m3u",
-    "live-tv"
+    "live-tv",
+    "electron"
   ],
   "dependencies": {
     "express": "^4.21.2"
@@ -21,6 +21,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "verify": "node scripts/verify.js",
     "desktop": "electron desktop/main.js",
     "desktop:dev": "electron desktop/main.js",
     "dist": "npm_config_userconfig=.npmrc electron-builder"
@@ -29,28 +30,54 @@
   "license": "MIT",
   "build": {
     "appId": "com.streamflix.desktop",
+    "productName": "streamflix",
     "files": [
       "desktop/**/*",
       "lib/**/*",
       "index.html",
       "player.html",
+      "about.html",
+      "404.html",
+      "manifest.webmanifest",
+      "sw.js",
       "js/**/*",
       "css/**/*",
       "assets/**/*",
+      "playlists/**/*",
       "README.md",
+      "CHANGELOG.md",
       "package.json"
     ],
     "icon": "assets/streamflix-icon.png",
     "linux": {
+      "category": "AudioVideo",
       "target": [
-        "AppImage",
-        "deb"
+        {
+          "target": "deb",
+          "arch": ["x64"]
+        },
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
       ]
+    },
+    "deb": {
+      "artifactName": "${name}_${version}_${arch}.${ext}"
+    },
+    "appImage": {
+      "artifactName": "${name}-${version}.${ext}"
     },
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
       ]
+    },
+    "nsis": {
+      "artifactName": "${productName}.Setup.${version}.${ext}"
     }
   }
 }

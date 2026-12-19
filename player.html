@@ -1,236 +1,247 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>StreamFlix - Premium Video Player</title>
-    <link rel="stylesheet" href="css/netflix-style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
-    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
-    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-    <link rel="manifest" href="manifest.webmanifest">
-    <meta name="theme-color" content="#e50914">
-    <meta name="streamflix-relay-base" content="https://streamflix-relay.chrizmonsaji.workers.dev">
-    <!-- HLS.js for streaming support -->
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>StreamFlix — Player</title>
+  <link rel="stylesheet" href="css/netflix-style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#e50914">
+  <meta name="streamflix-relay-base" content="https://streamflix-relay.chrizmonsaji.workers.dev">
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js" integrity="sha384-V5ruNBgmYcC3SJRUQeNykAAAgde5gOFq/Hu0CZj7bygDP0yRIhkvX8+w0u/7mRvr" crossorigin="anonymous" defer></script>
 </head>
 <body class="video-player-page">
-    <!-- Minimal Navigation -->
-    <nav class="player-navbar">
-        <div class="nav-container">
-            <div class="nav-logo">
-                <h1><i class="fas fa-play-circle"></i> StreamFlix</h1>
-            </div>
-            <div class="nav-controls">
-                <button id="back-to-home" class="btn-nav">
-                    <i class="fas fa-arrow-left"></i> Back to Home
-                </button>
-                <button id="toggle-sidebar" class="btn-nav">
-                    <i class="fas fa-th-large"></i>
-                </button>
-            </div>
+  <nav class="player-navbar">
+    <div class="nav-container">
+      <div class="brand-logo">
+        <i class="fas fa-play-circle"></i>
+        <span>StreamFlix</span>
+      </div>
+      <div class="nav-controls">
+        <span id="relay-status-pill" class="relay-pill">Checking Relay</span>
+        <button id="back-to-home" class="btn-nav" type="button">
+          <i class="fas fa-arrow-left"></i>
+          <span>Home</span>
+        </button>
+        <button id="toggle-sidebar" class="btn-nav" type="button" aria-label="Toggle channel list">
+          <i class="fas fa-list"></i>
+          <span>Channels</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="player-container">
+    <div class="video-wrapper">
+      <video id="video-player" playsinline>
+        Your browser does not support the video tag.
+      </video>
+
+      <div class="channel-overlay" id="channel-info">
+        <div class="channel-meta">
+          <div class="channel-meta-row">
+            <h2 id="current-channel-name">Welcome to StreamFlix</h2>
+            <button id="current-fav-btn" class="fav-inline-btn" type="button" aria-label="Toggle favorite">
+              <i class="far fa-heart"></i>
+            </button>
+          </div>
+          <p id="current-channel-group">Open Channels to start streaming</p>
+          <div class="channel-stats">
+            <span id="channel-resolution">LIVE</span>
+            <span>•</span>
+            <span id="channel-category">READY</span>
+          </div>
         </div>
-    </nav>
+      </div>
 
-    <!-- Fullscreen Video Player -->
-    <div class="player-container">
-        <div class="video-wrapper">
-            <video id="video-player" playsinline>
-                Your browser does not support the video tag.
-            </video>
-            
-            <!-- Channel Info Overlay -->
-            <div class="channel-overlay" id="channel-info">
-                <div class="channel-meta">
-                    <h2 id="current-channel-name">Welcome to StreamFlix</h2>
-                    <p id="current-channel-group">Select a channel to begin streaming</p>
-                    <div class="channel-stats">
-                        <span id="channel-resolution">HD</span>
-                        <span class="separator">•</span>
-                        <span id="channel-category">Premium</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Loading Overlay -->
-            <div class="loading-overlay" id="loading">
-                <div class="loading-content">
-                    <div class="spinner-netflix"></div>
-                    <p>Loading premium content...</p>
-                </div>
-            </div>
-
-            <!-- Player Controls Overlay -->
-            <div class="player-controls-overlay">
-                <div class="control-buttons">
-                    <button id="prev-channel" class="control-btn" title="Previous Channel">
-                        <i class="fas fa-step-backward"></i>
-                    </button>
-                    <button id="play-pause" class="control-btn main-play" title="Play/Pause">
-                        <i class="fas fa-play"></i>
-                    </button>
-                    <button id="next-channel" class="control-btn" title="Next Channel">
-                        <i class="fas fa-step-forward"></i>
-                    </button>
-                </div>
-                
-                <div class="progress-container">
-                    <div class="progress-bar">
-                        <div class="progress-fill" id="progress-fill"></div>
-                    </div>
-                </div>
-                
-                <div class="control-buttons-right">
-                    <div class="volume-controls">
-                        <button id="mute-toggle" class="volume-btn" title="Mute/Unmute">
-                            <i class="fas fa-volume-up"></i>
-                        </button>
-                        <input type="range" id="volume-slider" min="0" max="100" value="80" class="volume-slider">
-                    </div>
-                    
-                    <button id="pip-toggle" class="control-btn-icon" title="Picture-in-Picture">
-                        <i class="fas fa-external-link-alt"></i>
-                    </button>
-                    
-                    <button id="theater-mode" class="control-btn-icon" title="Theater Mode">
-                        <i class="fas fa-expand-arrows-alt"></i>
-                    </button>
-                    
-                    <button id="fullscreen-toggle" class="control-btn-icon" title="Fullscreen">
-                        <i class="fas fa-expand"></i>
-                    </button>
-                </div>
-            </div>
+      <div class="loading-overlay" id="loading">
+        <div class="loading-content">
+          <div class="spinner-netflix"></div>
+          <p>Loading stream...</p>
         </div>
+      </div>
+
+      <div class="player-controls-overlay">
+        <div class="control-buttons">
+          <button id="prev-channel" class="control-btn" type="button" title="Previous Channel" aria-label="Previous Channel">
+            <i class="fas fa-step-backward"></i>
+          </button>
+          <button id="play-pause" class="control-btn main-play" type="button" title="Play/Pause" aria-label="Play or Pause">
+            <i class="fas fa-play"></i>
+          </button>
+          <button id="next-channel" class="control-btn" type="button" title="Next Channel" aria-label="Next Channel">
+            <i class="fas fa-step-forward"></i>
+          </button>
+        </div>
+
+        <div class="progress-container">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="control-buttons-right">
+          <div class="volume-controls">
+            <button id="mute-toggle" class="volume-btn" type="button" title="Mute/Unmute" aria-label="Mute or Unmute">
+              <i class="fas fa-volume-up"></i>
+            </button>
+            <input type="range" id="volume-slider" min="0" max="100" value="80" class="volume-slider" aria-label="Volume">
+          </div>
+          <button id="pip-toggle" class="control-btn-icon" type="button" title="Picture-in-Picture" aria-label="Picture in Picture">
+            <i class="fas fa-external-link-alt"></i>
+          </button>
+          <button id="theater-mode" class="control-btn-icon" type="button" title="Theater Mode" aria-label="Theater Mode">
+            <i class="fas fa-expand-arrows-alt"></i>
+          </button>
+          <button id="fullscreen-toggle" class="control-btn-icon" type="button" title="Fullscreen" aria-label="Fullscreen">
+            <i class="fas fa-expand"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside class="sidebar player-sidebar" id="sidebar" aria-label="Channels sidebar">
+    <div class="sidebar-header">
+      <div class="playlist-header-block">
+        <h3>Channels</h3>
+        <div class="playlist-toggle">
+          <label for="playlist-select">List</label>
+          <select id="playlist-select" aria-label="Select playlist">
+            <option value="global">Global</option>
+            <option value="india">India</option>
+            <option value="italy">Italy</option>
+          </select>
+        </div>
+      </div>
+      <button id="close-sidebar" class="close-btn" type="button" aria-label="Close sidebar">
+        <i class="fas fa-times"></i>
+      </button>
     </div>
 
-    <!-- Sidebar -->
-    <aside class="sidebar player-sidebar" id="sidebar">
-        <div class="sidebar-header">
-            <div class="playlist-header-block">
-                <h3>All Channels</h3>
-                <div class="playlist-toggle player-playlist-toggle">
-                    <label for="playlist-select">Playlist</label>
-                    <select id="playlist-select">
-                        <option value="global">Global</option>
-                        <option value="india">India (Optional)</option>
-                    </select>
-                    <span class="playlist-badge">Recommended</span>
-                </div>
-            </div>
-            <button id="close-sidebar" class="close-btn">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        
-        <div class="sidebar-search">
-            <div class="search-container">
-                <input type="text" id="sidebar-search" placeholder="Search channels...">
-                <i class="fas fa-search"></i>
-            </div>
-        </div>
-        
-        <div class="sidebar-content">
-            <div class="now-playing">
-                <div class="now-playing-header">
-                    <h4>Now Playing</h4>
-                    <button id="toggle-now-playing" class="collapse-btn" title="Hide now playing details">
-                        <i class="fas fa-chevron-up"></i>
-                    </button>
-                </div>
-                <div class="current-channel-card">
-                    <img id="sidebar-channel-logo" src="" alt="" style="display: none;">
-                    <div class="channel-details">
-                        <h5 id="sidebar-channel-name">No channel selected</h5>
-                        <p id="sidebar-channel-info">Select a channel to start</p>
-                    </div>
-                </div>
-                <div class="program-panel" id="program-panel">
-                    <div class="program-row">
-                        <span class="label">Current Program</span>
-                        <span id="program-current" class="value">Not available</span>
-                    </div>
-                    <div class="program-row">
-                        <span class="label">Slot (Estimated)</span>
-                        <span id="program-slot" class="value">--:-- - --:--</span>
-                    </div>
-                    <div class="program-progress-wrap">
-                        <div class="program-progress-bar">
-                            <div id="program-progress-fill" class="program-progress-fill"></div>
-                        </div>
-                        <span id="program-remaining" class="muted">Remaining: --m</span>
-                    </div>
-                    <div class="program-row">
-                        <span class="label">Next Program</span>
-                        <span id="program-next" class="value">Not available</span>
-                    </div>
-                    <div class="program-meta-grid">
-                        <div class="meta-item">
-                            <span class="label">Session</span>
-                            <span id="session-duration" class="value">00:00:00</span>
-                        </div>
-                        <div class="meta-item">
-                            <span class="label">Stream</span>
-                            <span id="stream-format" class="value">Unknown</span>
-                        </div>
-                        <div class="meta-item wide">
-                            <span class="label">Source</span>
-                            <span id="stream-source" class="value">--</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="channel-list-container">
-                <h4>All Channels (<span id="channel-count">0</span>)</h4>
-                <div class="channel-list" id="player-channel-list">
-                    <div class="loading-placeholder">
-                        <div class="placeholder-item">Loading channels...</div>
-                    </div>
-                </div>
-                <div class="load-more-wrap">
-                    <button id="sidebar-load-more" class="load-more-btn">Load More Channels</button>
-                </div>
-            </div>
-            
-            <div class="quick-actions">
-                <h4>Quick Actions</h4>
-                <div class="action-buttons">
-                    <button class="action-btn" id="play-url-btn">
-                        <i class="fas fa-link"></i>
-                        <span>Play URL</span>
-                    </button>
-                    <button class="action-btn" id="favorites-btn">
-                        <i class="fas fa-heart"></i>
-                        <span>Favorites</span>
-                    </button>
-                    <button class="action-btn" id="recent-btn">
-                        <i class="fas fa-history"></i>
-                        <span>Recently Watched</span>
-                    </button>
-                    <button class="action-btn" id="settings-btn">
-                        <i class="fas fa-cog"></i>
-                        <span>Settings</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </aside>
+    <div class="sidebar-search">
+      <div class="search-container">
+        <input type="search" id="sidebar-search" placeholder="Search channels..." aria-label="Search sidebar channels">
+        <i class="fas fa-search"></i>
+      </div>
+    </div>
 
-    <script src="js/pwa-register.js"></script>
-    <script src="js/netflix-player.js"></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const backButton = document.getElementById('back-to-home');
-            if (backButton) {
-                backButton.addEventListener('click', function() {
-                    window.location.href = './index.html';
-                });
-            }
-        });
-    </script>
+    <div class="sidebar-content">
+      <div class="now-playing">
+        <div class="now-playing-header">
+          <h4>Now Playing</h4>
+          <button id="toggle-now-playing" class="collapse-btn" type="button" aria-label="Toggle now playing details">
+            <i class="fas fa-chevron-up"></i>
+          </button>
+        </div>
+        <div class="current-channel-card">
+          <img id="sidebar-channel-logo" src="" alt="" style="display: none;">
+          <div class="channel-details">
+            <h5 id="sidebar-channel-name">No channel selected</h5>
+            <p id="sidebar-channel-info">Pick a channel below</p>
+          </div>
+        </div>
+        <div class="program-panel">
+          <div class="program-row">
+            <span class="label">Current</span>
+            <span id="program-current" class="value">—</span>
+          </div>
+          <div class="program-row">
+            <span class="label">Slot</span>
+            <span id="program-slot" class="value">--:-- - --:--</span>
+          </div>
+          <div>
+            <div class="program-progress-bar">
+              <div id="program-progress-fill" class="program-progress-fill"></div>
+            </div>
+            <span id="program-remaining" class="muted">Remaining: --m</span>
+          </div>
+          <div class="program-row">
+            <span class="label">Up Next</span>
+            <span id="program-next" class="value">—</span>
+          </div>
+          <div class="program-meta-grid">
+            <div class="meta-item">
+              <span class="label">Session</span>
+              <span id="session-duration" class="value">00:00:00</span>
+            </div>
+            <div class="meta-item">
+              <span class="label">Format</span>
+              <span id="stream-format" class="value">—</span>
+            </div>
+            <div class="meta-item wide">
+              <span class="label">Source</span>
+              <span id="stream-source" class="value">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <h4>Quick Actions</h4>
+        <div class="action-buttons">
+          <button class="action-btn" id="play-url-btn" type="button">
+            <i class="fas fa-link"></i><span>Play URL</span>
+          </button>
+          <button class="action-btn" id="favorites-btn" type="button">
+            <i class="fas fa-heart"></i><span>Favorites</span>
+          </button>
+          <button class="action-btn" id="recent-btn" type="button">
+            <i class="fas fa-history"></i><span>Recent</span>
+          </button>
+          <button class="action-btn" id="settings-btn" type="button">
+            <i class="fas fa-cog"></i><span>Settings</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="channel-list-container">
+        <h4>Channels (<span id="channel-count">0</span>)</h4>
+        <div class="channel-list" id="player-channel-list"></div>
+        <div class="load-more-wrap">
+          <button id="sidebar-load-more" class="load-more-btn" type="button" style="display: none;">Load More</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="settings-title">Player Settings</h3>
+        <button id="settings-close" class="close-btn" type="button" aria-label="Close settings">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <label class="setting-row">
+        <span>Auto-skip failed channels</span>
+        <input type="checkbox" id="setting-auto-skip">
+      </label>
+      <label class="setting-row">
+        <span>Probe live/offline status</span>
+        <input type="checkbox" id="setting-probe-status">
+      </label>
+      <label class="setting-row">
+        <span>Stream relay mode</span>
+        <select id="setting-relay-mode">
+          <option value="auto">Auto</option>
+          <option value="always">Always</option>
+          <option value="off">Off</option>
+        </select>
+      </label>
+      <button id="setting-clear-cache" class="btn-secondary" type="button">
+        <i class="fas fa-trash"></i> Clear Playlist &amp; Status Cache
+      </button>
+    </div>
+  </div>
+
+  <script src="js/pwa-register.js" defer></script>
+  <script src="js/utils.js" defer></script>
+  <script src="js/netflix-player.js" defer></script>
 </body>
 </html>

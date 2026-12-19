@@ -1,116 +1,108 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>StreamFlix - Downloads</title>
-    <link rel="stylesheet" href="css/netflix-style.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
-    <link rel="manifest" href="manifest.webmanifest">
-    <meta name="theme-color" content="#e50914">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Downloads — StreamFlix</title>
+  <link rel="stylesheet" href="css/netflix-style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
+  <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#e50914">
 </head>
 <body class="download-page">
-    <script>
-        if (window.streamflixDesktop && window.streamflixDesktop.appMode === 'desktop') {
-            window.location.replace('./index.html?mode=desktop');
-        }
-    </script>
-    <header class="netflix-nav homepage-nav">
-        <div class="nav-left">
-            <h1 class="brand-logo"><i class="fas fa-play-circle"></i> StreamFlix</h1>
-            <nav class="nav-links">
-                <a href="./index.html">Home</a>
-                <a href="./player.html">Player</a>
-                <a href="./download.html" class="active">Downloads</a>
-            </nav>
+  <script>
+    if (window.streamflixDesktop && window.streamflixDesktop.appMode === 'desktop') {
+      window.location.replace('./index.html?mode=desktop');
+    }
+  </script>
+
+  <header class="netflix-nav">
+    <div class="nav-left">
+      <a href="./index.html" class="brand-logo"><i class="fas fa-play-circle"></i><span>StreamFlix</span></a>
+      <nav class="nav-links">
+        <a href="./index.html">Home</a>
+        <a href="./player.html">Player</a>
+        <a href="./download.html" class="active">Downloads</a>
+        <a href="./about.html">About</a>
+      </nav>
+    </div>
+    <div class="nav-right">
+      <a class="nav-pill" href="./index.html"><i class="fas fa-arrow-left"></i><span class="pill-text">Home</span></a>
+    </div>
+  </header>
+
+  <main class="page-main">
+    <section class="page-hero">
+      <h1>Download StreamFlix</h1>
+      <p>Install the desktop app with built-in local relay playback and hardened security for Windows and Linux.</p>
+    </section>
+
+    <section class="cards-grid">
+      <article class="info-card">
+        <i class="fab fa-windows card-icon"></i>
+        <h2>Windows Installer</h2>
+        <p>NSIS setup package for Windows 10/11 (x64).</p>
+        <div class="download-meta">
+          <span>File: <code>streamflix.Setup.2.6.0.exe</code></span>
+          <span>Version: <strong>v2.6.0</strong></span>
         </div>
-        <div class="nav-right">
-            <a class="nav-pill" href="./index.html">
-                <i class="fas fa-arrow-left"></i> Back Home
-            </a>
+        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix.Setup.2.6.0.exe">
+          <i class="fas fa-download"></i> Download .exe
+        </a>
+      </article>
+
+      <article class="info-card">
+        <i class="fab fa-linux card-icon"></i>
+        <h2>Linux Package</h2>
+        <p>Debian package for Ubuntu, Debian, and derivatives.</p>
+        <div class="download-meta">
+          <span>File: <code>streamflix_2.6.0_amd64.deb</code></span>
+          <span>Version: <strong>v2.6.0</strong></span>
         </div>
-    </header>
+        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix_2.6.0_amd64.deb">
+          <i class="fas fa-download"></i> Download .deb
+        </a>
+      </article>
 
-    <main class="download-page-main">
-        <section class="download-hero">
-            <h1>Download StreamFlix Apps</h1>
-            <p>Install the native app with built-in relay playback for smoother streaming on Windows and Linux. Android APK build is in progress.</p>
-        </section>
+      <article class="info-card">
+        <i class="fab fa-linux card-icon"></i>
+        <h2>Linux AppImage</h2>
+        <p>Portable single-file Linux binary (no install required).</p>
+        <div class="download-meta">
+          <span>File: <code>streamflix-2.6.0.AppImage</code></span>
+          <span>Version: <strong>v2.6.0</strong></span>
+        </div>
+        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix-2.6.0.AppImage">
+          <i class="fas fa-download"></i> Download AppImage
+        </a>
+      </article>
+    </section>
 
-        <section class="download-grid">
-            <article class="download-card">
-                <div class="platform-icon"><i class="fab fa-windows"></i></div>
-                <h2>Windows Installer</h2>
-                <p>NSIS setup package for Windows 10/11 x64.</p>
-                <div class="download-meta">
-                    <span>File: <code>streamflix.Setup.2.3.0.exe</code></span>
-                    <span>Version: <strong>v2.3.0</strong></span>
-                </div>
-                <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.3.0/streamflix.Setup.2.3.0.exe">
-                    <i class="fas fa-download"></i> Download .exe
-                </a>
-            </article>
+    <section class="cards-grid">
+      <article class="info-card">
+        <h3>Install Steps</h3>
+        <ol>
+          <li>Windows: run <code>streamflix.Setup.2.6.0.exe</code>.</li>
+          <li>Debian/Ubuntu: run <code>sudo apt install ./streamflix_2.6.0_amd64.deb</code>.</li>
+          <li>AppImage: run <code>chmod +x streamflix-2.6.0.AppImage</code> and launch it.</li>
+        </ol>
+      </article>
+      <article class="info-card">
+        <h3>What&rsquo;s New in v2.6.0</h3>
+        <ol>
+          <li>Redesigned fast, lightweight dark UI (no blocking splash screen).</li>
+          <li>Added curated <strong>Italy IPTV</strong> playlist with <code>#EXTVLCOPT</code> support.</li>
+          <li>Hardened SSRF, redirect, XSS, Electron, and static-serving security.</li>
+          <li>Working Favorites, Recent, and Player Settings modal.</li>
+        </ol>
+      </article>
+    </section>
+  </main>
 
-            <article class="download-card">
-                <div class="platform-icon"><i class="fab fa-linux"></i></div>
-                <h2>Linux Package</h2>
-                <p>Debian package for Ubuntu and Debian based distributions.</p>
-                <div class="download-meta">
-                    <span>File: <code>streamflix_2.3.0_amd64.deb</code></span>
-                    <span>Version: <strong>v2.3.0</strong></span>
-                </div>
-                <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.3.0/streamflix_2.3.0_amd64.deb">
-                    <i class="fas fa-download"></i> Download .deb
-                </a>
-            </article>
-
-            <article class="download-card coming-soon-card">
-                <div class="platform-icon"><i class="fab fa-android"></i></div>
-                <h2>Android APK</h2>
-                <p>Native Android package is currently under development.</p>
-                <div class="download-meta">
-                    <span>File: <code>streamflix-android-v2.3.0.apk</code> (planned)</span>
-                    <span>Status: <strong>Coming Soon</strong></span>
-                </div>
-                <button class="download-btn disabled" type="button" disabled>
-                    <i class="fas fa-hourglass-half"></i> APK Coming Soon
-                </button>
-            </article>
-        </section>
-
-        <section class="download-details">
-            <div class="details-panel">
-                <h3>Install Instructions</h3>
-                <ol>
-                    <li>Download the installer for your platform from this page.</li>
-                    <li>Windows: run the <code>.exe</code> and follow setup prompts.</li>
-                    <li>Linux: run <code>sudo apt install ./streamflix_2.3.0_amd64.deb</code>.</li>
-                    <li>Launch StreamFlix from the app menu or desktop shortcut.</li>
-                </ol>
-            </div>
-
-            <div class="details-panel">
-                <h3>Release Details</h3>
-                <ol>
-                    <li>Release tag: <code>v2.3.0</code>.</li>
-                    <li>Includes local relay playback for HTTP/HTTPS stream compatibility.</li>
-                    <li>Improved channel handoff from homepage to player.</li>
-                    <li>Updated app icon and desktop packaging support.</li>
-                </ol>
-            </div>
-
-            <div class="details-panel">
-                <h3>Android APK Info (Planned)</h3>
-                <ol>
-                    <li>Target package: <code>streamflix-android-v2.3.0.apk</code> (planned naming).</li>
-                    <li>Base approach: PWA-capable web app packaged for Android app install flow.</li>
-                    <li>Release channel: GitHub Releases page when APK build is finalized.</li>
-                    <li>Until APK release, use the web app in mobile browser/PWA install mode.</li>
-                </ol>
-            </div>
-        </section>
-    </main>
+  <script src="js/pwa-register.js" defer></script>
 </body>
 </html>

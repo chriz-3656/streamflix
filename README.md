@@ -6,7 +6,18 @@
 
 A modern, Netflix-inspired web-based IPTV player that streams live TV channels from M3U playlists with a premium user experience. Built with vanilla JavaScript and HLS.js for seamless HLS streaming support.
 
-## ✨ Latest Updates (v2.5)
+## ✨ Latest Updates (v2.6.0)
+
+See [CHANGELOG.md](CHANGELOG.md) for the complete release history.
+
+### 🚀 Highlights in v2.6.0
+- **Redesigned Lightweight UI**: Instant load (removed 2.85s splash blocker), compact obsidian design system, system-first fonts, quick playlist switcher pills, and category filter chips.
+- **Italy IPTV Playlist**: Added curated [`playlists/iptvitaly.m3u`](playlists/iptvitaly.m3u) with `#EXTVLCOPT` header parsing and extensionless relinker URL support.
+- **Working Quick Actions**: Favorites, Recently Watched, and Player Settings modal (auto-skip, live status probe toggle, relay mode, clear cache).
+- **Security Hardening**: Full SSRF/redirect/IPv6/DNS validation in Express and Worker relays, XSS-safe DOM rendering, explicit static file allowlist, Electron `webSecurity: true`, and pinned CDN scripts with SRI hashes.
+- **CI/CD & Automated Releases**: Added `npm run verify` (`scripts/verify.js`) and `.github/workflows/ci-release.yml` for automated Windows (`.exe`) and Linux (`.deb`, `.AppImage`) builds with changelogs and SHA-256 checksums.
+
+## ✨ Previous Updates (v2.5)
 
 ### 🚀 New Features, Fixes, and UX Improvements
 
@@ -553,16 +564,15 @@ Found a bug or have a feature request?
 - 📖 **Check existing issues** before creating new ones
 - 🔍 **Provide browser console logs** (F12) for bug reports
 - 📱 **Mobile issues**: include device model + browser version in bug report
-- 🧪 **Use test-channels.html** for debugging playlist loading
+- 🧪 **Run automated checks**: `npm run verify`
 
 ## 🔗 Links
 
 - 🌐 **Live Demo**: [https://streamflix-watch.pages.dev/](https://streamflix-watch.pages.dev/)
 - 💻 **GitHub Repository**: [https://github.com/chriz-3656/streamflix](https://github.com/chriz-3656/streamflix)
 - ⬇️ **Download Page**: [https://streamflix-watch.pages.dev/download.html](https://streamflix-watch.pages.dev/download.html)
-- 🏷️ **Latest Release**: [https://github.com/chriz-3656/streamflix/releases/tag/v2.3.0](https://github.com/chriz-3656/streamflix/releases/tag/v2.3.0)
-- 🔬 **Test Tool**: [test-channels.html](test-channels.html)
-- 🎬 **Splash Preview**: [splash-preview.html](splash-preview.html)
+- 🏷️ **Latest Release**: [https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0](https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0)
+- 📝 **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 
 ---
 

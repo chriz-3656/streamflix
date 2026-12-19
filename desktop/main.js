@@ -5,6 +5,16 @@ const { createStreamFlixApp } = require('../lib/streamflix-app');
 
 let localServer = null;
 let localPort = null;
+let isQuitting = false;
+
+function isSafeExternalUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 
 async function startLocalServer() {
   if (localServer) return localPort;
@@ -24,11 +34,12 @@ async function startLocalServer() {
 
 async function stopLocalServer() {
   if (!localServer) return;
-  await new Promise((resolve) => {
-    localServer.close(() => resolve());
-  });
+  const serverToClose = localServer;
   localServer = null;
   localPort = null;
+  await new Promise((resolve) => {
+    serverToClose.close(() => resolve());
+  });
 }
 
 function createMainWindow() {
@@ -37,17 +48,18 @@ function createMainWindow() {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
-    minWidth: 980,
+    minWidth: 960,
     minHeight: 640,
     autoHideMenuBar: true,
+    backgroundColor: '#0c0d10',
     title: 'StreamFlix Desktop',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      webSecurity: false,
-      allowRunningInsecureContent: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
       additionalArguments: [
         `--streamflix-relay-base=${relayBase}`,
         '--streamflix-app-mode=desktop'
@@ -56,7 +68,9 @@ function createMainWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url).catch(() => {});
+    if (isSafeExternalUrl(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
     return { action: 'deny' };
   });
 
@@ -66,7 +80,9 @@ function createMainWindow() {
       const isLocal = parsed.origin === appBaseUrl;
       if (!isLocal) {
         event.preventDefault();
-        shell.openExternal(targetUrl).catch(() => {});
+        if (isSafeExternalUrl(targetUrl)) {
+          shell.openExternal(targetUrl).catch(() => {});
+        }
         return;
       }
 
@@ -74,8 +90,8 @@ function createMainWindow() {
         event.preventDefault();
         win.loadURL(`${appBaseUrl}/index.html?mode=desktop`);
       }
-    } catch (_error) {
-      // Ignore malformed URLs.
+    } catch {
+      event.preventDefault();
     }
   });
 
@@ -99,6 +115,12 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
-  stopLocalServer().catch(() => {});
+app.on('before-quit', (event) => {
+  if (!isQuitting && localServer) {
+    event.preventDefault();
+    isQuitting = true;
+    stopLocalServer()
+      .catch(() => {})
+      .finally(() => app.quit());
+  }
 });
