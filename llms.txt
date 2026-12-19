@@ -1,0 +1,27 @@
+# StreamFlix
+
+> Free, fast, lightweight IPTV live streaming player for Web, PWA, native Android (Kotlin + Media3), and Desktop (Windows & Linux).
+
+## Overview
+StreamFlix plays live TV channels from open M3U playlists (Global, India, Italy Live, Italy Curated, plus 14 regions and 11 languages on Android) and user-supplied HTTP/HTTPS streams (`HLS .m3u8`, `DASH .mpd`, progressive `MP4`/`WebM`, and YouTube embeds on web). StreamFlix does not host or distribute media content.
+
+## Pages
+- [Home](https://streamflix-watch.pages.dev/): Browse live channels, playlists, favorites, and continue watching.
+- [Player](https://streamflix-watch.pages.dev/player.html): Full-screen web HLS.js player with sidebar, search, favorites, history, and relay support.
+- [Downloads](https://streamflix-watch.pages.dev/download.html): Android APK v2.7.0, Windows installer (.exe), Linux packages (.deb & AppImage), live download counts, and upcoming standalone native desktop roadmap.
+- [About](https://streamflix-watch.pages.dev/about.html): Architecture overview, tech stack, disclaimer, and creator contact links.
+
+## Downloads & Releases
+- [Android APK v2.7.0](https://github.com/chriz-3656/streamflix/releases/download/v2.7.0/StreamFlix-v2.7.0.apk)
+- [Windows Setup v2.6.0 (.exe)](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix.Setup.2.6.0.exe)
+- [Linux Debian v2.6.0 (.deb)](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix_2.6.0_amd64.deb)
+- [Linux AppImage v2.6.0](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix-2.6.0.AppImage)
+- [GitHub Repository](https://github.com/chriz-3656/streamflix)
+- [All Releases](https://github.com/chriz-3656/streamflix/releases)
+
+## Creator
+- Name: Chris (@chriz-3656)
+- Email: chrizmonsaji@proton.me
+- GitHub: https://github.com/chriz-3656
+- Instagram: https://instagram.com/chriz__3656
+- Discord: chriz3656

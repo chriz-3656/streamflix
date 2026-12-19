@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /lib/
+Disallow: /desktop/
+Disallow: /worker/
+Disallow: /android/
+Disallow: /scripts/
+Disallow: /server.js
+Disallow: /package.json
+Disallow: /package-lock.json
+
+Sitemap: https://streamflix-watch.pages.dev/sitemap.xml

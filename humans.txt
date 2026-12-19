@@ -1,0 +1,15 @@
+/* TEAM */
+Creator & Developer: Chris (@chriz-3656)
+Email: chrizmonsaji@proton.me
+GitHub: https://github.com/chriz-3656
+Instagram: https://instagram.com/chriz__3656
+Discord: chriz3656
+
+/* SITE */
+Name: StreamFlix
+URL: https://streamflix-watch.pages.dev/
+Repository: https://github.com/chriz-3656/streamflix
+Releases: https://github.com/chriz-3656/streamflix/releases
+Last update: 2026-12-19
+Standards: HTML5, CSS3, ES2022, PWA, Kotlin, AndroidX Media3
+Components: Vanilla JS, HLS.js, Node.js/Express, Cloudflare Workers, Electron
