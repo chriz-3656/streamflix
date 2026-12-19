@@ -41,6 +41,10 @@
           <option value="italy">Italy</option>
         </select>
       </div>
+      <button class="nav-icon-btn nav-bell-btn" id="whats-new-btn" type="button" aria-label="What's New & Changelog" title="What's New & Changelog">
+        <i class="fas fa-bell"></i>
+        <span class="nav-bell-dot" id="whats-new-dot" style="display: none;"></span>
+      </button>
       <button class="nav-pill" id="browse-channels-top" type="button">
         <i class="fas fa-compass"></i>
         <span class="pill-text">Browse</span>
@@ -62,6 +66,7 @@
       <a href="#" id="pwa-install-btn" style="display: none;"><i class="fas fa-mobile-alt"></i> Install App</a>
       <a href="./download.html" data-web-only><i class="fas fa-download"></i> Downloads</a>
       <a href="./about.html"><i class="fas fa-info-circle"></i> About</a>
+      <a href="#" id="sidebar-changelog-link"><i class="fas fa-bullhorn"></i> What&rsquo;s New</a>
       <a href="https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0" target="_blank" rel="noopener noreferrer" data-web-only>
         <i class="fab fa-github"></i> Release v2.6.0
       </a>
@@ -177,6 +182,7 @@
 
   <script src="js/pwa-register.js" defer></script>
   <script src="js/utils.js" defer></script>
+  <script src="js/changelog-popup.js" defer></script>
   <script src="js/homepage.js" defer></script>
 </body>
 </html>

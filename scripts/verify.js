@@ -13,6 +13,7 @@ const jsFiles = [
   'desktop/main.js',
   'desktop/preload.js',
   'js/utils.js',
+  'js/changelog-popup.js',
   'js/homepage.js',
   'js/netflix-player.js',
   'js/pwa-register.js',
