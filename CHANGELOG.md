@@ -2,6 +2,17 @@
 
 All notable changes to **StreamFlix** are documented in this file.
 
+## [2.7.0] - 2026-12-19
+
+### Added
+- **Native Android App (`StreamFlix-v2.7.0.apk`)**: Full Kotlin + AndroidX Media3 (`1.4.1`) app with HLS (`.m3u8`), DASH (`.mpd`), MP4, and WebM playback — no WebView and no browser CORS limits.
+- **Website Theme, Logo & Splash Screen (Android)**: Obsidian (`#090A0F`) & red (`#E50914`) UI matching the website, real `streamflix-icon.png` launcher/header logo, and animated `SplashActivity`.
+- **14 Regions & 11 Languages (Android)**: Global, India, Italy (Live), Italy (Curated offline), USA, UK, UAE, Spain, France, Germany, Brazil, Canada, Japan, South Korea + English, Hindi, Malayalam, Tamil, Telugu, Italian, Spanish, French, German, Arabic, Portuguese.
+- **Settings, Cache Management & Creator Links (Android)**: Live disk cache size readout with clear buttons, Auto-skip & Auto-PiP toggles, and links to Website, GitHub, Releases, Email, Instagram, and tap-to-copy Discord.
+- **Draggable Mini-Player & Auto-PiP (Android)**: Movable in-app floating video window plus automatic Android Picture-in-Picture when pressing Home.
+- **Website Download Page Upgrades**: Added Android APK card, combined Linux `.deb` + `AppImage` into a single card with two buttons, added **live GitHub download counts** (`js/download-stats.js`), and added an **Upcoming Builds** roadmap (standalone native Windows & Linux apps with built-in player engine replacing the Electron wrapper).
+- **Android APK Recommendation Notice (`js/apk-promo.js`)**: Dismissible inline banner on the homepage and subtle floating notice on the player page encouraging web viewers to install the native APK for smoother playback and zero CORS issues.
+
 ## [2.6.0] - 2026-12-19
 
 ### Added

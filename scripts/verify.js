@@ -14,6 +14,8 @@ const jsFiles = [
   'desktop/preload.js',
   'js/utils.js',
   'js/changelog-popup.js',
+  'js/apk-promo.js',
+  'js/download-stats.js',
   'js/homepage.js',
   'js/netflix-player.js',
   'js/pwa-register.js',

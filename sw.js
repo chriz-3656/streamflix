@@ -1,4 +1,4 @@
-const CACHE_NAME = 'streamflix-shell-v9';
+const CACHE_NAME = 'streamflix-shell-v10';
 const APP_SHELL = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const APP_SHELL = [
   './css/netflix-style.css',
   './js/utils.js',
   './js/changelog-popup.js',
+  './js/apk-promo.js',
+  './js/download-stats.js',
   './js/homepage.js',
   './js/netflix-player.js',
   './js/pwa-register.js',

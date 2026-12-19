@@ -2,14 +2,27 @@
   'use strict';
 
   const U = window.StreamFlixUtils;
-  const CURRENT_VERSION = '2.6.0';
+  const CURRENT_VERSION = '2.7.0';
   const STORAGE_KEY = 'streamflix-whats-new-seen';
 
   const CHANGELOG_ENTRIES = [
     {
-      version: '2.6.0',
+      version: '2.7.0',
       date: '2026-12-19',
       tag: 'Latest',
+      items: [
+        'Launched native Android APK (Kotlin + Media3) — smooth playback, no WebView, no CORS limits.',
+        'Website Obsidian + Red theme, real StreamFlix logo & animated splash screen on Android.',
+        '14 Region playlists + 11 Language filters, Settings with Cache Management & Creator links.',
+        'Movable draggable floating mini-player + auto-PiP on Android 8.0+.',
+        'Live GitHub release download counts & combined Linux (.deb + AppImage) download card.',
+        'Upcoming roadmap: standalone native Windows & Linux apps (replacing Electron wrapper).'
+      ]
+    },
+    {
+      version: '2.6.0',
+      date: '2026-12-19',
+      tag: 'Previous',
       items: [
         'Italy (Live) switched to IPTV-org (376 channels, ~76% live HLS); uploaded list preserved as Italy (Curated).',
         'Redesigned fast, lightweight dark UI — instant load, no blocking splash screen.',

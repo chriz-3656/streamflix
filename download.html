@@ -37,72 +37,137 @@
 
   <main class="page-main">
     <section class="page-hero">
+      <div class="hero-eyebrow"><i class="fas fa-chart-line"></i> <span id="total-downloads-count">—</span> Total Downloads</div>
       <h1>Download StreamFlix</h1>
-      <p>Install the desktop app with built-in local relay playback and hardened security for Windows and Linux.</p>
+      <p>Get the native Android APK or desktop installers for Windows and Linux — smoother playback, zero CORS issues on Android, and built-in relay support on desktop.</p>
     </section>
 
     <section class="cards-grid">
+      <!-- Android APK (NEW) -->
+      <article class="info-card featured-dl-card">
+        <div class="dl-card-head">
+          <i class="fab fa-android card-icon" style="color: #22c55e;"></i>
+          <span class="dl-stat-badge" data-dl-asset="StreamFlix-v2.7.0.apk">— downloads</span>
+        </div>
+        <h2>Android APK <span class="wn-badge">NEW • v2.7.0</span></h2>
+        <p>Native Kotlin + Media3 (ExoPlayer) app — no WebView, no CORS limits, 14 regions, 11 languages, cache manager &amp; draggable PiP.</p>
+        <div class="download-meta">
+          <span>File: <code>StreamFlix-v2.7.0.apk</code></span>
+          <span>Requires: <strong>Android 7.0+ (SDK 24)</strong></span>
+        </div>
+        <a class="download-btn" data-dl-track="StreamFlix-v2.7.0.apk" href="https://github.com/chriz-3656/streamflix/releases/download/v2.7.0/StreamFlix-v2.7.0.apk">
+          <i class="fas fa-download"></i> Download APK
+        </a>
+      </article>
+
+      <!-- Windows Installer -->
       <article class="info-card">
-        <i class="fab fa-windows card-icon"></i>
+        <div class="dl-card-head">
+          <i class="fab fa-windows card-icon"></i>
+          <span class="dl-stat-badge" data-dl-asset="streamflix.Setup.2.6.0.exe">— downloads</span>
+        </div>
         <h2>Windows Installer</h2>
-        <p>NSIS setup package for Windows 10/11 (x64).</p>
+        <p>NSIS setup package for Windows 10/11 (x64) with built-in local stream relay.</p>
         <div class="download-meta">
           <span>File: <code>streamflix.Setup.2.6.0.exe</code></span>
           <span>Version: <strong>v2.6.0</strong></span>
         </div>
-        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix.Setup.2.6.0.exe">
+        <a class="download-btn" data-dl-track="streamflix.Setup.2.6.0.exe" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix.Setup.2.6.0.exe">
           <i class="fas fa-download"></i> Download .exe
         </a>
       </article>
 
+      <!-- Linux Combined Box (2 Buttons) -->
       <article class="info-card">
-        <i class="fab fa-linux card-icon"></i>
-        <h2>Linux Package</h2>
-        <p>Debian package for Ubuntu, Debian, and derivatives.</p>
-        <div class="download-meta">
-          <span>File: <code>streamflix_2.6.0_amd64.deb</code></span>
-          <span>Version: <strong>v2.6.0</strong></span>
+        <div class="dl-card-head">
+          <i class="fab fa-linux card-icon"></i>
+          <span class="dl-stat-badge" data-dl-group="streamflix_2.6.0_amd64.deb,streamflix-2.6.0.AppImage">— total</span>
         </div>
-        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix_2.6.0_amd64.deb">
-          <i class="fas fa-download"></i> Download .deb
-        </a>
+        <h2>Linux Packages</h2>
+        <p>Choose either the Debian installer (<code>.deb</code>) for Ubuntu/Debian or the portable single-file <code>AppImage</code>.</p>
+        <div class="download-meta">
+          <span><code>streamflix_2.6.0_amd64.deb</code> • <span data-dl-asset="streamflix_2.6.0_amd64.deb">— downloads</span></span>
+          <span><code>streamflix-2.6.0.AppImage</code> • <span data-dl-asset="streamflix-2.6.0.AppImage">— downloads</span></span>
+        </div>
+        <div class="dl-btn-pair">
+          <a class="download-btn" data-dl-track="streamflix_2.6.0_amd64.deb" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix_2.6.0_amd64.deb">
+            <i class="fas fa-download"></i> .deb
+          </a>
+          <a class="download-btn dl-btn-alt" data-dl-track="streamflix-2.6.0.AppImage" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix-2.6.0.AppImage">
+            <i class="fas fa-box-open"></i> AppImage
+          </a>
+        </div>
       </article>
+    </section>
 
-      <article class="info-card">
-        <i class="fab fa-linux card-icon"></i>
-        <h2>Linux AppImage</h2>
-        <p>Portable single-file Linux binary (no install required).</p>
-        <div class="download-meta">
-          <span>File: <code>streamflix-2.6.0.AppImage</code></span>
-          <span>Version: <strong>v2.6.0</strong></span>
-        </div>
-        <a class="download-btn" href="https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix-2.6.0.AppImage">
-          <i class="fas fa-download"></i> Download AppImage
-        </a>
-      </article>
+    <!-- Upcoming Standalone Native Builds -->
+    <section class="upcoming-section">
+      <div class="section-heading-center">
+        <span class="wn-badge">ROADMAP</span>
+        <h2>Upcoming Builds</h2>
+        <p>Replacing the Electron wrapper with truly standalone native desktop apps powered by a built-in media player engine — direct local playback, lower RAM usage, and zero CORS issues.</p>
+      </div>
+      <div class="cards-grid">
+        <article class="info-card upcoming-card">
+          <div class="dl-card-head">
+            <i class="fab fa-windows card-icon"></i>
+            <span class="upcoming-pill">Planned</span>
+          </div>
+          <h3>Standalone Windows App (Native Engine)</h3>
+          <p>Lightweight native Windows executable with an integrated playback engine (no Electron/Chromium wrapper) for direct HTTP/HTTPS streaming, local file playback, and zero CORS restrictions.</p>
+          <div class="download-meta">
+            <span>Highlights: <strong>Lower RAM • Faster startup • No CORS</strong></span>
+          </div>
+        </article>
+
+        <article class="info-card upcoming-card">
+          <div class="dl-card-head">
+            <i class="fab fa-linux card-icon"></i>
+            <span class="upcoming-pill">Planned</span>
+          </div>
+          <h3>Standalone Linux App (Native Engine)</h3>
+          <p>Native Linux binary with built-in media engine (no Electron wrapper) supporting local playback, hardware decoding, arbitrary HTTP/HTTPS streams, and zero browser CORS limits.</p>
+          <div class="download-meta">
+            <span>Highlights: <strong>Hardware decode • Local play • No CORS</strong></span>
+          </div>
+        </article>
+      </div>
     </section>
 
     <section class="cards-grid">
       <article class="info-card">
-        <h3>Install Steps</h3>
+        <h3>Install Instructions</h3>
         <ol>
-          <li>Windows: run <code>streamflix.Setup.2.6.0.exe</code>.</li>
-          <li>Debian/Ubuntu: run <code>sudo apt install ./streamflix_2.6.0_amd64.deb</code>.</li>
-          <li>AppImage: run <code>chmod +x streamflix-2.6.0.AppImage</code> and launch it.</li>
+          <li><strong>Android:</strong> open <code>StreamFlix-v2.7.0.apk</code> and allow <em>Install unknown apps</em> if prompted.</li>
+          <li><strong>Windows:</strong> run <code>streamflix.Setup.2.6.0.exe</code>.</li>
+          <li><strong>Linux (.deb):</strong> run <code>sudo apt install ./streamflix_2.6.0_amd64.deb</code>.</li>
+          <li><strong>Linux (AppImage):</strong> run <code>chmod +x streamflix-2.6.0.AppImage</code> and launch it.</li>
         </ol>
       </article>
       <article class="info-card">
-        <h3>What&rsquo;s New in v2.6.0</h3>
+        <h3>What&rsquo;s New</h3>
         <ol>
-          <li>Redesigned fast, lightweight dark UI (no blocking splash screen).</li>
-          <li>Added curated <strong>Italy IPTV</strong> playlist with <code>#EXTVLCOPT</code> support.</li>
-          <li>Hardened SSRF, redirect, XSS, Electron, and static-serving security.</li>
-          <li>Working Favorites, Recent, and Player Settings modal.</li>
+          <li><strong>v2.7.0 (Android):</strong> Full native Kotlin/Media3 APK with website theme, logo, splash screen, 14 regions, 11 languages, cache manager, creator links &amp; draggable PiP.</li>
+          <li><strong>v2.6.0 (Web &amp; Desktop):</strong> Fast lightweight UI, Italy (Live) + Italy (Curated), hardened SSRF/XSS/Electron security &amp; automated releases.</li>
         </ol>
       </article>
     </section>
   </main>
 
+  <footer class="main-footer">
+    <div class="footer-content">
+      <div>
+        <h3>StreamFlix</h3>
+        <p>© 2026 StreamFlix • Web v2.6.0 • Android v2.7.0</p>
+      </div>
+      <div>
+        <p>GitHub: <a href="https://github.com/chriz-3656/streamflix/releases" target="_blank" rel="noopener noreferrer">All Releases</a></p>
+        <p>Developer: <a href="https://github.com/chriz-3656" target="_blank" rel="noopener noreferrer">@chriz-3656</a></p>
+      </div>
+    </div>
+  </footer>
+
   <script src="js/pwa-register.js" defer></script>
+  <script src="js/download-stats.js" defer></script>
 </body>
 </html>

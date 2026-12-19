@@ -43,42 +43,43 @@
       <a href="./player.html"><i class="fas fa-tv"></i> Player</a>
       <a href="./download.html" data-web-only><i class="fas fa-download"></i> Downloads</a>
       <a href="./about.html"><i class="fas fa-info-circle"></i> About</a>
-      <a href="https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0" target="_blank" rel="noopener noreferrer" data-web-only>
-        <i class="fab fa-github"></i> Release v2.6.0
+      <a href="https://github.com/chriz-3656/streamflix/releases/tag/v2.7.0" target="_blank" rel="noopener noreferrer" data-web-only>
+        <i class="fab fa-github"></i> Release v2.7.0
       </a>
     </nav>
   </aside>
 
   <main class="page-main">
     <section class="page-hero">
+      <div class="hero-eyebrow"><i class="fas fa-download"></i> <span id="total-downloads-count">—</span> Downloads Across Releases</div>
       <h1>About StreamFlix</h1>
-      <p>A fast, lightweight IPTV player for live channels from open M3U playlists and custom streams — built for Web, PWA, and Desktop.</p>
+      <p>A fast, lightweight IPTV player for live channels from open M3U playlists and custom streams — available on Web, PWA, native Android (v2.7.0), and Desktop.</p>
     </section>
 
     <section class="cards-grid">
       <article class="info-card">
-        <i class="fas fa-tv card-icon"></i>
-        <h3>Live Streaming</h3>
-        <p>Browse Global, India, and curated Italy playlists with HLS.js adaptive streaming, YouTube embed support, and favorites.</p>
+        <i class="fab fa-android card-icon" style="color: #22c55e;"></i>
+        <h3>Native Android App (v2.7.0)</h3>
+        <p>Built with Kotlin &amp; AndroidX Media3 (ExoPlayer) — no WebView and no CORS limits. Includes 14 regions, 11 languages, cache management, draggable mini-player, auto-PiP, and direct HLS/DASH/MP4/WebM streaming.</p>
       </article>
       <article class="info-card">
         <i class="fas fa-shield-alt card-icon"></i>
         <h3>Hardened Smart Relay</h3>
-        <p>Built-in Express &amp; Cloudflare Worker relays handle CORS and mixed-content playback with SSRF validation and redirect checks.</p>
+        <p>On the web, Express &amp; Cloudflare Worker relays handle CORS and mixed-content playback with SSRF validation, manual redirect checks, and clean <code>/probe</code> support.</p>
       </article>
       <article class="info-card">
-        <i class="fas fa-bolt card-icon"></i>
-        <h3>Fast &amp; Cross-Platform</h3>
-        <p>Zero-bloat vanilla frontend with instant startup, offline shell caching, and native Electron builds for Windows and Linux.</p>
+        <i class="fas fa-rocket card-icon"></i>
+        <h3>Upcoming Native Desktop Apps</h3>
+        <p>Standalone native Windows &amp; Linux builds with integrated player engines are on the roadmap — local playback, faster startup, lower memory use, and zero CORS issues (replacing the Electron wrapper).</p>
       </article>
     </section>
 
     <section>
       <h2 style="text-align: center; font-size: 1.5rem;">Built With</h2>
       <div class="tech-grid">
+        <div class="tech-item"><i class="fab fa-android"></i><h4>Kotlin &amp; Media3</h4></div>
         <div class="tech-item"><i class="fab fa-js"></i><h4>Vanilla JS</h4></div>
-        <div class="tech-item"><i class="fab fa-html5"></i><h4>HTML5</h4></div>
-        <div class="tech-item"><i class="fab fa-css3-alt"></i><h4>CSS3</h4></div>
+        <div class="tech-item"><i class="fab fa-html5"></i><h4>HTML5 &amp; CSS3</h4></div>
         <div class="tech-item"><i class="fab fa-node-js"></i><h4>Node.js</h4></div>
         <div class="tech-item"><i class="fas fa-bolt"></i><h4>HLS.js</h4></div>
         <div class="tech-item"><i class="fab fa-cloudflare"></i><h4>Cloudflare</h4></div>
@@ -87,7 +88,7 @@
 
     <section class="disclaimer-section">
       <h3><i class="fas fa-exclamation-triangle"></i> Disclaimer</h3>
-      <p>StreamFlix is a video player interface. It does not host or distribute media content; all playlists come from publicly available sources or user-provided URLs.</p>
+      <p>StreamFlix is a video player interface. It does not host or distribute media content; all playlists come from publicly available sources (like IPTV-org) or user-provided URLs.</p>
     </section>
   </main>
 
@@ -95,16 +96,19 @@
     <div class="footer-content">
       <div>
         <h3>StreamFlix</h3>
-        <p>© 2026 StreamFlix • v2.6.0</p>
+        <p>© 2026 StreamFlix • Web v2.6.0 • Android v2.7.0</p>
       </div>
       <div>
         <p>Developer: <a href="https://github.com/chriz-3656" target="_blank" rel="noopener noreferrer">@chriz-3656</a></p>
         <p>Email: <a href="mailto:chrizmonsaji@proton.me">chrizmonsaji@proton.me</a></p>
+        <p>Instagram: <a href="https://instagram.com/chriz__3656" target="_blank" rel="noopener noreferrer">@chriz__3656</a></p>
+        <p>Discord: <strong>chriz3656</strong></p>
       </div>
     </div>
   </footer>
 
   <script src="js/pwa-register.js" defer></script>
+  <script src="js/download-stats.js" defer></script>
   <script>
     (function () {
       const isDesktop = (window.streamflixDesktop && window.streamflixDesktop.appMode === 'desktop') ||

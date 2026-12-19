@@ -6,11 +6,23 @@
 
 A modern, Netflix-inspired web-based IPTV player that streams live TV channels from M3U playlists with a premium user experience. Built with vanilla JavaScript and HLS.js for seamless HLS streaming support.
 
-## ✨ Latest Updates (v2.6.0)
+## ✨ Latest Updates (v2.7.0 — Android APK + Website Update)
 
 See [CHANGELOG.md](CHANGELOG.md) for the complete release history.
 
-### 🚀 Highlights in v2.6.0
+### 📱 Android APK v2.7.0 (Native Kotlin + Media3)
+- **No WebView / No CORS Limits:** Plays HTTP & HTTPS streams natively (`HLS .m3u8`, `DASH .mpd`, progressive `MP4`/`WebM`).
+- **14 Regions & 11 Languages:** Global, India, Italy (Live), Italy (Curated offline), USA, UK, UAE, Spain, France, Germany, Brazil, Canada, Japan, South Korea + English, Hindi, Malayalam, Tamil, Telugu, Italian, Spanish, French, German, Arabic, Portuguese.
+- **Full Mobile Experience:** Website Obsidian + Red theme, real StreamFlix logo & splash screen, Favorites, Recent, Direct Stream URL tab, Settings with live Cache Management & Creator links, draggable floating mini-player, and automatic PiP.
+- **Direct Download:** [StreamFlix-v2.7.0.apk](https://github.com/chriz-3656/streamflix/releases/download/v2.7.0/StreamFlix-v2.7.0.apk)
+
+### 🌐 Website Updates
+- **Combined Linux Card:** `.deb` and `AppImage` unified into one card with two buttons on `download.html`.
+- **Live Download Counts:** Real-time download counts per platform and total across releases via GitHub Releases API (`js/download-stats.js`).
+- **Android APK Promo Notification:** Dismissible banner/popup prompting web viewers to install the APK for better playback (`js/apk-promo.js`).
+- **Upcoming Builds Roadmap:** Standalone native **Windows & Linux** desktop apps with a built-in player engine (local playback, no CORS issues, replacing the Electron wrapper).
+
+### 🚀 Previous Highlights (v2.6.0)
 - **Redesigned Lightweight UI**: Instant load (removed 2.85s splash blocker), compact obsidian design system, system-first fonts, quick playlist switcher pills, and category filter chips.
 - **Italy IPTV Playlist**: Added curated [`playlists/iptvitaly.m3u`](playlists/iptvitaly.m3u) with `#EXTVLCOPT` header parsing and extensionless relinker URL support.
 - **Working Quick Actions**: Favorites, Recently Watched, and Player Settings modal (auto-skip, live status probe toggle, relay mode, clear cache).
@@ -571,7 +583,8 @@ Found a bug or have a feature request?
 - 🌐 **Live Demo**: [https://streamflix-watch.pages.dev/](https://streamflix-watch.pages.dev/)
 - 💻 **GitHub Repository**: [https://github.com/chriz-3656/streamflix](https://github.com/chriz-3656/streamflix)
 - ⬇️ **Download Page**: [https://streamflix-watch.pages.dev/download.html](https://streamflix-watch.pages.dev/download.html)
-- 🏷️ **Latest Release**: [https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0](https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0)
+- 🏷️ **Latest Release (Android APK):** [https://github.com/chriz-3656/streamflix/releases/tag/v2.7.0](https://github.com/chriz-3656/streamflix/releases/tag/v2.7.0)
+- 🖥️ **Desktop Release (Windows / Linux):** [https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0](https://github.com/chriz-3656/streamflix/releases/tag/v2.6.0)
 - 📝 **Changelog**: [CHANGELOG.md](CHANGELOG.md)
 
 ---
