@@ -6,13 +6,13 @@
     continueWatching: 'continue-watching',
     favorites: 'streamflix-favorites-v1',
     statusCache: 'streamflix-channel-status-v1',
-    settings: 'streamflix-settings-v1',
+    settings: 'streamflix-settings-v2',
     playlistPrefix: 'streamflix-channels-v2-'
   };
 
   const DEFAULT_SETTINGS = {
     autoSkip: false,
-    probeStatus: true,
+    probeStatus: false,
     relayMode: 'auto' // 'auto' | 'always' | 'off'
   };
 
@@ -329,10 +329,12 @@
 
   function resolveRelayHealthEndpoint(endpoint) {
     const base = endpoint || resolveRelayEndpoint();
-    if (base.endsWith('/api/relay')) {
-      return `${base}/health`;
-    }
     return `${base}/health`;
+  }
+
+  function resolveRelayProbeEndpoint(endpoint) {
+    const base = (endpoint || resolveRelayEndpoint()).replace(/\/+$/, '');
+    return `${base}/probe`;
   }
 
   function buildRelayUrl(url, endpoint) {
@@ -392,6 +394,7 @@
     parseM3U,
     resolveRelayEndpoint,
     resolveRelayHealthEndpoint,
+    resolveRelayProbeEndpoint,
     buildRelayUrl,
     getGroupColor,
     createSafeElement

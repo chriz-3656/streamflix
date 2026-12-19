@@ -22,6 +22,39 @@ export default {
       return json({ ok: true, service: 'streamflix-relay' }, 200, cors);
     }
 
+    if (reqUrl.pathname === '/probe') {
+      const probeTargetRaw = reqUrl.searchParams.get('url');
+      if (!probeTargetRaw) {
+        return json({ error: 'Missing query param: url' }, 400, cors);
+      }
+      let probeUrl;
+      try {
+        probeUrl = validateTargetUrl(probeTargetRaw);
+      } catch (err) {
+        return json({ error: err.message }, err.status || 400, cors);
+      }
+      const probeController = new AbortController();
+      const probeTimeout = setTimeout(() => probeController.abort('timeout'), 6000);
+      try {
+        let probeRes = await fetchWithRedirects(probeUrl, 'HEAD', probeController.signal, null, true);
+        if (probeRes.response.status === 401 || probeRes.response.status === 403) {
+          probeRes = await fetchWithRedirects(probeUrl, 'HEAD', probeController.signal, null, false);
+        }
+        if (probeRes.response.status === 405 || probeRes.response.status === 501) {
+          probeRes = await fetchWithRedirects(probeUrl, 'GET', probeController.signal, 'bytes=0-0', false);
+        }
+        if (probeRes.response.body) {
+          probeRes.response.body.cancel().catch(() => {});
+        }
+        const status = probeRes.response.status;
+        return json({ ok: true, live: status >= 200 && status < 400, status }, 200, cors);
+      } catch {
+        return json({ ok: true, live: false, status: 0 }, 200, cors);
+      } finally {
+        clearTimeout(probeTimeout);
+      }
+    }
+
     const rawTarget = reqUrl.searchParams.get('url');
     if (!rawTarget) {
       return json({ error: 'Missing query param: url' }, 400, cors);

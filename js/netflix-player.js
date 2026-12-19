@@ -35,6 +35,7 @@
       this.relayEnabled = false;
       this.relayEndpoint = U.resolveRelayEndpoint();
       this.relayHealthEndpoint = U.resolveRelayHealthEndpoint(this.relayEndpoint);
+      this.relayProbeEndpoint = U.resolveRelayProbeEndpoint(this.relayEndpoint);
       this.activePlaylistType = this.resolveDefaultPlaylistType();
 
       this.initializeElements();
@@ -1084,27 +1085,25 @@
     }
 
     async probeChannelStatus(url) {
-      const isMixed = this.requiresRelay(url);
-      const useRelay = this.relayEnabled && (this.settings.relayMode === 'always' || isMixed);
-      const target = useRelay ? U.buildRelayUrl(url, this.relayEndpoint) : isMixed ? null : url;
-      if (!target) {
-        this.setChannelStatus(url, 'dead');
+      if (!this.relayEnabled || this.settings.relayMode === 'off') {
         return;
       }
-
+      const target = `${this.relayProbeEndpoint}?url=${encodeURIComponent(url)}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
-        let res = await fetch(target, { method: 'HEAD', cache: 'no-store', signal: controller.signal });
-        if (res.status === 405 || res.status === 501) {
-          res = await fetch(target, {
-            method: 'GET',
-            headers: { Range: 'bytes=0-0' },
-            cache: 'no-store',
-            signal: controller.signal
-          });
+        const res = await fetch(target, { method: 'GET', cache: 'no-store', signal: controller.signal });
+        if (!res.ok) {
+          this.setChannelStatus(url, 'dead');
+          return;
         }
-        this.setChannelStatus(url, res.ok || res.status === 206 ? 'live' : 'dead');
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          this.setChannelStatus(url, data && data.live ? 'live' : 'dead');
+        } else {
+          this.setChannelStatus(url, 'live');
+        }
       } catch {
         this.setChannelStatus(url, 'dead');
       } finally {

@@ -102,6 +102,9 @@ async function runHttpTests() {
     const blockedV6 = await fetch(`${base}/api/relay?url=${encodeURIComponent('http://[::1]:8080/')}`);
     assert.equal(blockedV6.status, 403);
 
+    const blockedProbe = await fetch(`${base}/api/relay/probe?url=${encodeURIComponent('http://127.0.0.1:8080/')}`);
+    assert.equal(blockedProbe.status, 403);
+
     const exposedPkg = await fetch(`${base}/package.json`);
     assert.equal(exposedPkg.status, 404, 'package.json must not be publicly exposed');
 

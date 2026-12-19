@@ -29,6 +29,7 @@
       this.maxStatusProbeWorkers = 3;
       this.relayProbeBase = U.resolveRelayEndpoint();
       this.relayHealthEndpoint = U.resolveRelayHealthEndpoint(this.relayProbeBase);
+      this.relayProbeEndpoint = U.resolveRelayProbeEndpoint(this.relayProbeBase);
       this.relayEnabled = false;
       this.selectedPlaylist = U.getPreferredPlaylist();
 
@@ -497,64 +498,32 @@
     }
 
     buildProbeUrl(url) {
-      if (!url) return null;
-      const isMixed = window.location.protocol === 'https:' && /^http:\/\//i.test(url);
-      if (this.relayEnabled && (this.settings.relayMode === 'always' || isMixed)) {
-        return U.buildRelayUrl(url, this.relayProbeBase);
-      }
-      if (isMixed) return null;
-      return url;
+      if (!url || !this.relayEnabled || this.settings.relayMode === 'off') return null;
+      return `${this.relayProbeEndpoint}?url=${encodeURIComponent(url)}`;
     }
 
     async probeChannelStatus(url) {
       const target = this.buildProbeUrl(url);
       if (!target) {
-        this.setChannelStatus(url, 'dead');
         return;
       }
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
       try {
-        // Lightweight HEAD probe first; avoid downloading full video segments.
-        let res = await fetch(target, { method: 'HEAD', cache: 'no-store', signal: controller.signal });
-        if (res.status === 405 || res.status === 501) {
-          res = await fetch(target, {
-            method: 'GET',
-            headers: { Range: 'bytes=0-0' },
-            cache: 'no-store',
-            signal: controller.signal
-          });
+        const res = await fetch(target, { method: 'GET', cache: 'no-store', signal: controller.signal });
+        if (!res.ok) {
+          this.setChannelStatus(url, 'dead');
+          return;
         }
-        if (res.ok || res.status === 206) {
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          this.setChannelStatus(url, data && data.live ? 'live' : 'dead');
+        } else {
           this.setChannelStatus(url, 'live');
-          return;
         }
-        // Fallback through relay when direct cross-origin probe fails (e.g. non-404 block)
-        if (this.relayEnabled && target === url && this.settings.relayMode !== 'off') {
-          const relayRes = await fetch(U.buildRelayUrl(url, this.relayProbeBase), {
-            method: 'HEAD',
-            cache: 'no-store',
-            signal: controller.signal
-          });
-          this.setChannelStatus(url, relayRes.ok ? 'live' : 'dead');
-          return;
-        }
-        this.setChannelStatus(url, 'dead');
       } catch {
-        // CORS block on direct HEAD — try relay HEAD if available
-        if (this.relayEnabled && target === url && this.settings.relayMode !== 'off') {
-          try {
-            const relayRes = await fetch(U.buildRelayUrl(url, this.relayProbeBase), {
-              method: 'HEAD',
-              cache: 'no-store'
-            });
-            this.setChannelStatus(url, relayRes.ok ? 'live' : 'dead');
-            return;
-          } catch {
-            // Fall through
-          }
-        }
         this.setChannelStatus(url, 'dead');
       } finally {
         clearTimeout(timeoutId);
