@@ -86,9 +86,15 @@ jobs:
 
       - name: Decode release keystore
         if: steps.check_secrets.outputs.configured == 'true'
+        working-directory: .
         shell: bash
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          CLEAN_B64=$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]')
+          echo "Decoded secret length: ${#CLEAN_B64} chars (expected ~3616 for StreamFlix release.jks)"
+          if ! printf '%s' "$CLEAN_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not valid base64. Copy only the single line inside android/signing-local/ANDROID_KEYSTORE_BASE64.txt (not any header/comment line from GITHUB_SECRETS.txt)."
+            exit 1
+          fi
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Assemble Signed Release APK
