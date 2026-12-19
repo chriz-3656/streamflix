@@ -1,41 +1,27 @@
-# StreamFlix Mobile (Native Android)
+# StreamFlix Mobile (Native Android v2.6.0)
 
-A lightweight, native Android stream player built with **Kotlin** and **AndroidX Media3 (ExoPlayer)** — designed with its own **Material 3 Slate & Teal** mobile UI (distinct from the web and desktop apps).
+Full native Android **StreamFlix** IPTV app built in **Kotlin** with **AndroidX Media3 (ExoPlayer)** — featuring its own **Material 3 Slate & Teal** mobile UI (distinct from the web and desktop apps).
 
 ## Features
-- **Formats:** HLS (`.m3u8`), DASH (`.mpd`), progressive MP4 / WebM, and extensionless relinker URLs.
-- **Engine:** Media3 ExoPlayer `1.4.1` (`media3-exoplayer`, `media3-exoplayer-hls`, `media3-exoplayer-dash`, `media3-ui`).
-- **Protocols:** Arbitrary user-supplied `http://` and `https://` streams with cross-protocol redirects enabled.
-- **Cleartext HTTP:** Enabled via both `android:usesCleartextTraffic="true"` and `res/xml/network_security_config.xml`.
-- **Single-Screen UI:**
-  - Fullscreen-capable `PlayerView` (immersive landscape toggle + back-to-exit)
-  - URL input with clipboard paste, clear button, format detection badge (`HLS`, `DASH`, `MP4`, `WEBM`, `AUTO`), and scheme indicator
-  - Tactile Play/Pause, Stop, and Fullscreen buttons
-  - Inline error card with Media3 error codes and Retry button
-  - Quick test chips for HLS, DASH, and MP4
-
-## Note on CORS
-**CORS is a browser-only security policy and does not apply to native Android HTTP clients.** This app does **not** use a WebView; playback runs directly through Media3's `DefaultHttpDataSource` with:
-1. Cleartext HTTP permitted via `network_security_config.xml` and `usesCleartextTraffic="true"`.
-2. No `Origin` or `Referer` headers injected that would trigger origin checks.
-3. System trust anchors permitted for arbitrary user-supplied HTTPS hosts.
+- **All Playlists Included:**
+  - **Global** (`iptv-org/index.m3u`, 11k+ channels)
+  - **India** (`iptv-org/countries/in.m3u`, 800+ channels)
+  - **Italy (Live)** (`iptv-org/countries/it.m3u`, 376 channels)
+  - **IT Curated** (bundled offline `assets/iptvitaly.m3u`, 68 channels)
+- **Bottom-Nav Mobile Experience:**
+  - **Channels:** Playlist switcher chips, instant search, category filters (`All`, `News`, `Sports`, `Entertainment`, `Movies`, `Music & Radio`, `Kids`), pull-to-refresh, and async channel logos (Coil).
+  - **Favorites:** Save/remove favorite channels locally.
+  - **Recent:** Recently watched channel history with one-tap clear.
+  - **Stream URL:** Direct HTTP/HTTPS URL player for HLS (`.m3u8`), DASH (`.mpd`), MP4, and WebM with paste button, format badge, and quick test stream chips.
+- **Native Media3 Player (`PlayerActivity`):**
+  - Core + HLS + DASH modules (`1.4.1`)
+  - Cleartext HTTP permitted via `android:usesCleartextTraffic="true"` and `res/xml/network_security_config.xml`
+  - Per-channel `#EXTVLCOPT:http-user-agent` support + cross-protocol `HTTP ↔ HTTPS` redirects
+  - Fullscreen immersive landscape mode, **Picture-in-Picture (PiP)**, Prev/Next zapping, Up Next list, Auto-skip failed channels toggle, and inline error card with Retry.
+- **No WebView / No CORS Limits:** Playback runs directly through native Android `DefaultHttpDataSource` (CORS is browser-only).
 
 ## Build
-- **minSdk:** 24 (Android 7.0)
-- **targetSdk / compileSdk:** 34 (Android 14)
-- **JDK:** 17
-
-Build locally (requires Android SDK + JDK 17):
-```bash
-cd android
-./gradlew assembleDebug
-```
-
-Or trigger the GitHub Actions workflow `.github/workflows/build.yml` on push/PR/manual dispatch to build and download the APK artifact automatically.
-
-### Optional Signed Release Build
-Add these repository secrets in GitHub → **Settings → Secrets and variables → Actions**:
-- `ANDROID_KEYSTORE_BASE64` — Base64-encoded `.jks` / `.keystore` file
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+- `minSdk`: 24 (Android 7.0)
+- `targetSdk / compileSdk`: 34 (Android 14)
+- `versionName`: `2.6.0` (`versionCode = 2`)
+- Built & signed automatically via `.github/workflows/build.yml` on GitHub Actions.

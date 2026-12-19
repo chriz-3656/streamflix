@@ -2,41 +2,45 @@ package com.streamflix.mobile
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.viewModels
-import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
-import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.doAfterTextChanged
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.streamflix.mobile.data.Channel
+import com.streamflix.mobile.data.M3uParser
+import com.streamflix.mobile.data.PlaylistSource
+import com.streamflix.mobile.data.StreamFlixRepository
 import com.streamflix.mobile.databinding.ActivityMainBinding
+import com.streamflix.mobile.ui.ChannelAdapter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(UnstableApi::class)
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private val viewModel: PlayerViewModel by viewModels()
-    private var player: ExoPlayer? = null
+    private lateinit var adapter: ChannelAdapter
+
+    private var currentTab = Tab.CHANNELS
+    private var currentPlaylist = PlaylistSource.GLOBAL
+    private var allChannels: List<Channel> = emptyList()
+    private var displayedChannels: List<Channel> = emptyList()
+    private var favoriteUrls: Set<String> = emptySet()
+    private var searchQuery: String = ""
+    private var selectedCategory: String = "all"
+    private var loadJob: Job? = null
+    private var filterJob: Job? = null
+
+    private enum class Tab { CHANNELS, FAVORITES, RECENT, STREAM }
 
     private companion object {
         const val SAMPLE_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
@@ -51,268 +55,357 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        applyEdgeToEdgeInsets()
-        initializePlayer()
-        bindUiControls()
-        observeState()
+        applyInsets()
+        currentPlaylist = StreamFlixRepository.getPreferredPlaylist(this)
+        refreshFavoriteSet()
+        setupRecyclerView()
+        setupPlaylistChips()
+        setupCategoryChips()
+        setupSearch()
+        setupStreamTab()
+        setupBottomNav()
 
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (viewModel.uiState.value.isFullscreen) {
-                    applyFullscreen(false)
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
+        binding.swipeRefresh.setColorSchemeResources(R.color.accent_teal)
+        binding.swipeRefresh.setOnRefreshListener {
+            if (currentTab == Tab.CHANNELS) {
+                loadSelectedPlaylist(forceRefresh = true)
+            } else {
+                refreshLocalTab()
+                binding.swipeRefresh.isRefreshing = false
             }
-        })
+        }
+
+        binding.emptyRetryButton.setOnClickListener {
+            loadSelectedPlaylist(forceRefresh = true)
+        }
+
+        binding.clearRecentButton.setOnClickListener {
+            StreamFlixRepository.clearRecent(this)
+            refreshLocalTab()
+        }
+
+        loadSelectedPlaylist(forceRefresh = false)
     }
 
-    private fun applyEdgeToEdgeInsets() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { view, insets ->
+    override fun onResume() {
+        super.onResume()
+        refreshFavoriteSet()
+        if (currentTab == Tab.FAVORITES || currentTab == Tab.RECENT) {
+            refreshLocalTab()
+        } else if (currentTab == Tab.CHANNELS) {
+            adapter.notifyDataSetChanged()
+        }
+    }
+
+    private fun applyInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            if (viewModel.uiState.value.isFullscreen) {
-                view.setPadding(0, 0, 0, 0)
-            } else {
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            }
+            binding.topHeader.setPadding(
+                (16 * resources.displayMetrics.density).toInt() + bars.left,
+                (12 * resources.displayMetrics.density).toInt() + bars.top,
+                (16 * resources.displayMetrics.density).toInt() + bars.right,
+                (8 * resources.displayMetrics.density).toInt()
+            )
+            binding.bottomNav.setPadding(0, 0, 0, bars.bottom)
             insets
         }
     }
 
-    private fun initializePlayer() {
-        // Native HTTP client: no Origin/Referer headers, cross-protocol HTTP<->HTTPS redirects enabled.
-        // CORS is a browser-only policy and does not apply to Media3/ExoPlayer.
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(12_000)
-            .setReadTimeoutMs(15_000)
-            .setUserAgent("Mozilla/5.0 (Linux; Android) StreamFlixMobile/1.0")
+    private fun refreshFavoriteSet() {
+        favoriteUrls = StreamFlixRepository.getFavorites(this).mapTo(HashSet()) { it.url }
+    }
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setDataSourceFactory(httpFactory)
-
-        player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(mediaSourceFactory)
-            .build()
-            .also { exoPlayer ->
-                exoPlayer.addListener(playerListener)
-                binding.playerView.player = exoPlayer
-                binding.playerView.setFullscreenButtonClickListener { isFull ->
-                    applyFullscreen(isFull)
+    private fun setupRecyclerView() {
+        adapter = ChannelAdapter(
+            isFavoriteProvider = { favoriteUrls.contains(it.url) },
+            onChannelClick = { channel -> openPlayer(channel) },
+            onFavoriteClick = { channel ->
+                val added = StreamFlixRepository.toggleFavorite(this, channel)
+                favoriteUrls = if (added) favoriteUrls + channel.url else favoriteUrls - channel.url
+                if (currentTab == Tab.FAVORITES) {
+                    refreshLocalTab()
                 }
             }
+        )
+        binding.channelsRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.channelsRecyclerView.adapter = adapter
+        binding.channelsRecyclerView.setHasFixedSize(true)
     }
 
-    private val playerListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            val exo = player ?: return
-            val status = when (playbackState) {
-                Player.STATE_IDLE -> if (viewModel.uiState.value.errorMessage != null) PlaybackStatus.ERROR else PlaybackStatus.IDLE
-                Player.STATE_BUFFERING -> PlaybackStatus.BUFFERING
-                Player.STATE_READY -> if (exo.playWhenReady) PlaybackStatus.PLAYING else PlaybackStatus.PAUSED
-                Player.STATE_ENDED -> PlaybackStatus.ENDED
-                else -> PlaybackStatus.IDLE
-            }
-            viewModel.onPlaybackStateChanged(exo.isPlaying, status)
+    private fun setupPlaylistChips() {
+        val checkedId = when (currentPlaylist) {
+            PlaylistSource.GLOBAL -> R.id.chipPlaylistGlobal
+            PlaylistSource.INDIA -> R.id.chipPlaylistIndia
+            PlaylistSource.ITALY_LIVE -> R.id.chipPlaylistItaly
+            PlaylistSource.ITALY_CURATED -> R.id.chipPlaylistItalyCurated
         }
+        binding.playlistChipGroup.check(checkedId)
 
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            val exo = player ?: return
-            val status = when {
-                isPlaying -> PlaybackStatus.PLAYING
-                exo.playbackState == Player.STATE_BUFFERING -> PlaybackStatus.BUFFERING
-                exo.playbackState == Player.STATE_ENDED -> PlaybackStatus.ENDED
-                exo.playbackState == Player.STATE_IDLE && viewModel.uiState.value.errorMessage != null -> PlaybackStatus.ERROR
-                exo.playbackState == Player.STATE_IDLE -> PlaybackStatus.IDLE
-                else -> PlaybackStatus.PAUSED
+        binding.playlistChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            val next = when (id) {
+                R.id.chipPlaylistIndia -> PlaylistSource.INDIA
+                R.id.chipPlaylistItaly -> PlaylistSource.ITALY_LIVE
+                R.id.chipPlaylistItalyCurated -> PlaylistSource.ITALY_CURATED
+                else -> PlaylistSource.GLOBAL
             }
-            viewModel.onPlaybackStateChanged(isPlaying, status)
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-            viewModel.onPlayerError(error)
+            if (next != currentPlaylist) {
+                currentPlaylist = next
+                StreamFlixRepository.setPreferredPlaylist(this, next)
+                binding.searchEditText.setText("")
+                searchQuery = ""
+                binding.categoryChipGroup.check(R.id.catAll)
+                selectedCategory = "all"
+                loadSelectedPlaylist(forceRefresh = false)
+            }
         }
     }
 
-    private fun bindUiControls() {
-        binding.urlEditText.doAfterTextChanged { text ->
-            viewModel.onUrlChanged(text?.toString().orEmpty())
+    private fun setupCategoryChips() {
+        binding.categoryChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val id = checkedIds.firstOrNull() ?: R.id.catAll
+            selectedCategory = when (id) {
+                R.id.catNews -> "news"
+                R.id.catSports -> "sports"
+                R.id.catEntertainment -> "entertainment"
+                R.id.catMovies -> "movies"
+                R.id.catMusic -> "music"
+                R.id.catKids -> "kids"
+                else -> "all"
+            }
+            applyFiltersAsync()
+        }
+    }
+
+    private fun setupSearch() {
+        binding.searchEditText.doAfterTextChanged { text ->
+            searchQuery = text?.toString().orEmpty().trim().lowercase()
+            applyFiltersAsync(debounceMs = 120L)
+        }
+    }
+
+    private fun setupStreamTab() {
+        binding.customUrlEditText.doAfterTextChanged { text ->
+            val raw = text?.toString().orEmpty().trim()
+            binding.urlFormatBadge.text = if (raw.isEmpty()) "AUTO" else M3uParser.detectFormat(raw)
+            binding.customUrlError.visibility = View.GONE
         }
 
-        binding.urlEditText.setOnEditorActionListener { _, actionId, _ ->
+        binding.customUrlEditText.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                startStreamFromInput()
+                playCustomUrl()
                 true
             } else {
                 false
             }
         }
 
-        binding.pasteButton.setOnClickListener {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val pasted = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
+        binding.pasteUrlButton.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val pasted = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty().trim()
             if (pasted.isNotEmpty()) {
-                binding.urlEditText.setText(pasted)
-                binding.urlEditText.setSelection(pasted.length)
+                binding.customUrlEditText.setText(pasted)
+                binding.customUrlEditText.setSelection(pasted.length)
             }
         }
 
-        binding.playPauseButton.setOnClickListener {
-            val exo = player ?: return@setOnClickListener
-            val currentInput = binding.urlEditText.text?.toString().orEmpty().trim()
-            val activeUrl = viewModel.uiState.value.activeUrl
+        binding.playCustomUrlButton.setOnClickListener { playCustomUrl() }
+        binding.chipSampleHls.setOnClickListener { fillAndPlaySample(SAMPLE_HLS) }
+        binding.chipSampleDash.setOnClickListener { fillAndPlaySample(SAMPLE_DASH) }
+        binding.chipSampleMp4.setOnClickListener { fillAndPlaySample(SAMPLE_MP4) }
+    }
 
-            if (activeUrl != null && currentInput == activeUrl && exo.playbackState != Player.STATE_IDLE) {
-                if (exo.isPlaying) {
-                    exo.pause()
-                } else {
-                    if (exo.playbackState == Player.STATE_ENDED) {
-                        exo.seekTo(0)
-                    }
-                    exo.play()
-                }
-            } else {
-                startStreamFromInput()
+    private fun fillAndPlaySample(url: String) {
+        binding.customUrlEditText.setText(url)
+        binding.customUrlEditText.setSelection(url.length)
+        playCustomUrl()
+    }
+
+    private fun playCustomUrl() {
+        val raw = binding.customUrlEditText.text?.toString().orEmpty().trim()
+        val parsed = Uri.parse(raw)
+        val scheme = parsed.scheme?.lowercase()
+        if (raw.isEmpty() || (scheme != "http" && scheme != "https") || parsed.host.isNullOrBlank()) {
+            binding.customUrlError.text = "Please enter a valid http:// or https:// stream URL."
+            binding.customUrlError.visibility = View.VISIBLE
+            return
+        }
+        binding.customUrlError.visibility = View.GONE
+        val customChannel = Channel(
+            id = M3uParser.stableId(raw),
+            name = "Direct Stream",
+            group = M3uParser.detectFormat(raw),
+            logo = "",
+            resolution = scheme.uppercase(),
+            url = raw,
+            userAgent = "",
+            playlistKey = "custom"
+        )
+        openPlayer(customChannel, useCurrentList = false)
+    }
+
+    private fun setupBottomNav() {
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            currentTab = when (item.itemId) {
+                R.id.nav_favorites -> Tab.FAVORITES
+                R.id.nav_recent -> Tab.RECENT
+                R.id.nav_stream -> Tab.STREAM
+                else -> Tab.CHANNELS
+            }
+            updateTabVisibility()
+            true
+        }
+    }
+
+    private fun updateTabVisibility() {
+        when (currentTab) {
+            Tab.CHANNELS -> {
+                binding.browseContainer.visibility = View.VISIBLE
+                binding.streamTabContainer.visibility = View.GONE
+                binding.playlistScroll.visibility = View.VISIBLE
+                binding.categoryScroll.visibility = View.VISIBLE
+                binding.searchLayout.visibility = View.VISIBLE
+                binding.clearRecentButton.visibility = View.GONE
+                binding.channelCountPill.visibility = View.VISIBLE
+                binding.headerTitle.setText(R.string.app_name)
+                applyFiltersAsync()
+            }
+
+            Tab.FAVORITES -> {
+                binding.browseContainer.visibility = View.VISIBLE
+                binding.streamTabContainer.visibility = View.GONE
+                binding.playlistScroll.visibility = View.GONE
+                binding.categoryScroll.visibility = View.GONE
+                binding.searchLayout.visibility = View.GONE
+                binding.clearRecentButton.visibility = View.GONE
+                binding.channelCountPill.visibility = View.VISIBLE
+                binding.headerTitle.setText(R.string.tab_favorites)
+                refreshLocalTab()
+            }
+
+            Tab.RECENT -> {
+                binding.browseContainer.visibility = View.VISIBLE
+                binding.streamTabContainer.visibility = View.GONE
+                binding.playlistScroll.visibility = View.GONE
+                binding.categoryScroll.visibility = View.GONE
+                binding.searchLayout.visibility = View.GONE
+                binding.clearRecentButton.visibility = View.VISIBLE
+                binding.channelCountPill.visibility = View.VISIBLE
+                binding.headerTitle.setText(R.string.tab_recent)
+                refreshLocalTab()
+            }
+
+            Tab.STREAM -> {
+                binding.browseContainer.visibility = View.GONE
+                binding.streamTabContainer.visibility = View.VISIBLE
+                binding.clearRecentButton.visibility = View.GONE
+                binding.channelCountPill.visibility = View.GONE
+                binding.headerTitle.setText(R.string.tab_stream)
             }
         }
-
-        binding.stopButton.setOnClickListener {
-            player?.stop()
-            player?.clearMediaItems()
-            viewModel.onStopped()
-        }
-
-        binding.fullscreenButton.setOnClickListener {
-            applyFullscreen(!viewModel.uiState.value.isFullscreen)
-        }
-
-        binding.retryButton.setOnClickListener {
-            startStreamFromInput()
-        }
-
-        binding.chipSampleHls.setOnClickListener { loadSample(SAMPLE_HLS) }
-        binding.chipSampleDash.setOnClickListener { loadSample(SAMPLE_DASH) }
-        binding.chipSampleMp4.setOnClickListener { loadSample(SAMPLE_MP4) }
     }
 
-    private fun loadSample(url: String) {
-        binding.urlEditText.setText(url)
-        binding.urlEditText.setSelection(url.length)
-        startStreamFromInput()
-    }
-
-    private fun startStreamFromInput() {
-        hideKeyboard()
-        val raw = binding.urlEditText.text?.toString().orEmpty()
-        val validUrl = viewModel.prepareStreamUrl(raw) ?: return
-        val exo = player ?: return
-
-        val mimeType = viewModel.resolveMimeType(validUrl)
-        val itemBuilder = MediaItem.Builder().setUri(validUrl)
-        if (mimeType != null) {
-            itemBuilder.setMimeType(mimeType)
+    private fun refreshLocalTab() {
+        val list = when (currentTab) {
+            Tab.FAVORITES -> StreamFlixRepository.getFavorites(this)
+            Tab.RECENT -> StreamFlixRepository.getRecent(this)
+            else -> return
         }
-
-        exo.setMediaItem(itemBuilder.build())
-        exo.prepare()
-        exo.playWhenReady = true
-    }
-
-    private fun applyFullscreen(fullscreen: Boolean) {
-        viewModel.setFullscreen(fullscreen)
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-
-        val params = binding.playerCard.layoutParams as ConstraintLayout.LayoutParams
-        if (fullscreen) {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
-            binding.topBar.visibility = View.GONE
-            binding.controlsScroll.visibility = View.GONE
-            binding.playerCard.radius = 0f
-            binding.playerCard.strokeWidth = 0
-            params.dimensionRatio = null
-            params.setMargins(0, 0, 0, 0)
-            params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
-            params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
-            params.topToBottom = ConstraintLayout.LayoutParams.UNSET
-            binding.rootContainer.setPadding(0, 0, 0, 0)
+        displayedChannels = list
+        binding.channelCountPill.text = "${list.size}"
+        adapter.submitList(list)
+        binding.emptyRetryButton.visibility = View.GONE
+        if (list.isEmpty()) {
+            binding.emptyState.visibility = View.VISIBLE
+            binding.emptyText.setText(
+                if (currentTab == Tab.FAVORITES) R.string.empty_favorites else R.string.empty_recent
+            )
         } else {
-            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            controller.show(WindowInsetsCompat.Type.systemBars())
-
-            binding.topBar.visibility = View.VISIBLE
-            binding.controlsScroll.visibility = View.VISIBLE
-            val density = resources.displayMetrics.density
-            binding.playerCard.radius = 16f * density
-            binding.playerCard.strokeWidth = (1f * density).toInt()
-            val marginH = (16f * density).toInt()
-            val marginTop = (4f * density).toInt()
-            params.dimensionRatio = "16:9"
-            params.setMargins(marginH, marginTop, marginH, 0)
-            params.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
-            params.topToTop = ConstraintLayout.LayoutParams.UNSET
-            params.topToBottom = R.id.topBar
-            ViewCompat.requestApplyInsets(binding.rootContainer)
+            binding.emptyState.visibility = View.GONE
         }
-        binding.playerCard.layoutParams = params
     }
 
-    private fun observeState() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.uiState.collect { state ->
-                    binding.detectedFormatBadge.text = state.detectedFormat
-                    binding.schemeBadge.text = state.urlScheme
+    private fun loadSelectedPlaylist(forceRefresh: Boolean) {
+        loadJob?.cancel()
+        val source = currentPlaylist
+        binding.swipeRefresh.isRefreshing = true
+        binding.emptyState.visibility = View.GONE
+        binding.emptyRetryButton.visibility = View.GONE
+        binding.channelCountPill.text = "…"
 
-                    val (labelRes, colorRes) = when (state.status) {
-                        PlaybackStatus.IDLE -> R.string.status_idle to R.color.text_secondary
-                        PlaybackStatus.BUFFERING -> R.string.status_buffering to R.color.status_buffering
-                        PlaybackStatus.PLAYING -> R.string.status_playing to R.color.status_live
-                        PlaybackStatus.PAUSED -> R.string.status_paused to R.color.accent_sky
-                        PlaybackStatus.ENDED -> R.string.status_ended to R.color.text_secondary
-                        PlaybackStatus.ERROR -> R.string.status_error to R.color.status_error_text
-                    }
-                    binding.statusPill.setText(labelRes)
-                    binding.statusPill.setTextColor(ContextCompat.getColor(this@MainActivity, colorRes))
-
-                    if (state.isPlaying) {
-                        binding.playPauseButton.setText(R.string.action_pause)
-                        binding.playPauseButton.setIconResource(R.drawable.ic_pause)
-                    } else {
-                        binding.playPauseButton.setText(R.string.action_play)
-                        binding.playPauseButton.setIconResource(R.drawable.ic_play)
-                    }
-
-                    if (!state.errorMessage.isNullOrBlank()) {
-                        binding.errorCard.visibility = View.VISIBLE
-                        binding.errorMessageText.text = state.errorMessage
-                    } else {
-                        binding.errorCard.visibility = View.GONE
-                    }
+        loadJob = lifecycleScope.launch {
+            runCatching {
+                StreamFlixRepository.loadPlaylist(this@MainActivity, source, forceRefresh)
+            }.onSuccess { channels ->
+                allChannels = channels
+                binding.swipeRefresh.isRefreshing = false
+                if (currentTab == Tab.CHANNELS) {
+                    applyFiltersAsync()
                 }
+            }.onFailure { err ->
+                allChannels = emptyList()
+                displayedChannels = emptyList()
+                adapter.submitList(emptyList())
+                binding.swipeRefresh.isRefreshing = false
+                binding.channelCountPill.text = "0"
+                binding.emptyState.visibility = View.VISIBLE
+                binding.emptyRetryButton.visibility = View.VISIBLE
+                binding.emptyText.text = "Failed to load ${source.label}: ${err.localizedMessage ?: "network error"}"
             }
         }
     }
 
-    private fun hideKeyboard() {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(binding.urlEditText.windowToken, 0)
+    private fun applyFiltersAsync(debounceMs: Long = 0L) {
+        if (currentTab != Tab.CHANNELS) return
+        filterJob?.cancel()
+        val query = searchQuery
+        val category = selectedCategory
+        val sourceList = allChannels
+
+        filterJob = lifecycleScope.launch {
+            if (debounceMs > 0) delay(debounceMs)
+            val filtered = withContext(Dispatchers.Default) {
+                if (query.isEmpty() && category == "all") {
+                    sourceList
+                } else {
+                    sourceList.filter { ch ->
+                        val g = ch.group.lowercase()
+                        val n = ch.name.lowercase()
+                        val catMatch = when (category) {
+                            "all" -> true
+                            "news" -> g.contains("news") || g.contains("tg") || n.contains("news")
+                            "sports" -> g.contains("sport") || g.contains("calcio") || n.contains("sport")
+                            "entertainment" -> g.contains("entertain") || g.contains("general") || g.contains("rai") || g.contains("mediaset") || g.contains("discovery") || g.contains("sky")
+                            "movies" -> g.contains("movie") || g.contains("cine") || g.contains("film")
+                            "music" -> g.contains("music") || g.contains("radio")
+                            "kids" -> g.contains("kid") || g.contains("cartoon") || g.contains("family") || g.contains("animation")
+                            else -> true
+                        }
+                        val queryMatch = query.isEmpty() || n.contains(query) || g.contains(query)
+                        catMatch && queryMatch
+                    }
+                }
+            }
+
+            displayedChannels = filtered
+            binding.channelCountPill.text = "${filtered.size}"
+            adapter.submitList(filtered) {
+                if (debounceMs == 0L) binding.channelsRecyclerView.scrollToPosition(0)
+            }
+            binding.emptyRetryButton.visibility = View.GONE
+            if (filtered.isEmpty() && sourceList.isNotEmpty()) {
+                binding.emptyState.visibility = View.VISIBLE
+                binding.emptyText.setText(R.string.empty_search)
+            } else {
+                binding.emptyState.visibility = View.GONE
+            }
+        }
     }
 
-    override fun onStop() {
-        super.onStop()
-        player?.pause()
-    }
-
-    override fun onDestroy() {
-        binding.playerView.player = null
-        player?.removeListener(playerListener)
-        player?.release()
-        player = null
-        super.onDestroy()
+    private fun openPlayer(channel: Channel, useCurrentList: Boolean = true) {
+        val listForZap = if (useCurrentList) displayedChannels else emptyList()
+        StreamFlixRepository.setActivePlaylist(listForZap)
+        StreamFlixRepository.addRecent(this, channel)
+        startActivity(PlayerActivity.createIntent(this, channel))
     }
 }

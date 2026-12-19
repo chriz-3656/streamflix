@@ -1,17 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">StreamFlix Mobile</string>
+    <string name="app_name">StreamFlix</string>
+    <string name="subtitle_mobile">Live IPTV • v2.6.0</string>
+    <string name="tab_channels">Channels</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_recent">Recent</string>
+    <string name="tab_stream">Stream URL</string>
+    <string name="search_hint">Search channels or categories…</string>
     <string name="url_label">Stream URL (HTTP / HTTPS)</string>
     <string name="url_hint">https://example.com/live/stream.m3u8</string>
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
     <string name="action_retry">Retry</string>
     <string name="action_paste">Paste</string>
+    <string name="action_clear_recent">Clear</string>
     <string name="action_fullscreen">Fullscreen</string>
-    <string name="action_stop">Stop</string>
+    <string name="action_pip">PiP</string>
+    <string name="action_prev">Previous channel</string>
+    <string name="action_next">Next channel</string>
+    <string name="action_favorite">Toggle favorite</string>
+    <string name="action_back">Back</string>
     <string name="status_idle">READY</string>
     <string name="status_buffering">BUFFERING</string>
-    <string name="status_playing">PLAYING</string>
+    <string name="status_playing">LIVE</string>
     <string name="status_paused">PAUSED</string>
     <string name="status_ended">ENDED</string>
     <string name="status_error">ERROR</string>
@@ -20,6 +31,12 @@
     <string name="sample_hls">HLS (.m3u8)</string>
     <string name="sample_dash">DASH (.mpd)</string>
     <string name="sample_mp4">MP4 Progressive</string>
-    <string name="formats_note">Native Media3 engine • HLS, DASH, MP4, WebM • HTTP &amp; HTTPS</string>
-    <string name="cors_note">No WebView or CORS limits — direct native streaming.</string>
+    <string name="auto_skip_label">Auto-skip failed channels</string>
+    <string name="up_next_label">Up Next</string>
+    <string name="empty_favorites">Tap the heart on any channel to save it here.</string>
+    <string name="empty_recent">Channels you watch will appear here.</string>
+    <string name="empty_search">No channels match your search or category filter.</string>
+    <string name="direct_stream_title">Direct URL Player</string>
+    <string name="direct_stream_desc">Play any HTTP/HTTPS HLS (.m3u8), DASH (.mpd), MP4, or WebM stream directly with native Media3 — no WebView or CORS limits.</string>
+    <string name="play_url_btn">Play Stream</string>
 </resources>
