@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Distinct Material 3 Slate & Teal mobile palette (separate from web/desktop red theme) -->
-    <color name="bg_canvas">#0B1220</color>
-    <color name="bg_surface">#121B2E</color>
-    <color name="bg_surface_alt">#1A2640</color>
-    <color name="stroke_subtle">#253452</color>
+    <!-- StreamFlix Website Color Scheme (Obsidian + Netflix Red) -->
+    <color name="bg_canvas">#090A0F</color>
+    <color name="bg_surface">#12141C</color>
+    <color name="bg_surface_alt">#191C27</color>
+    <color name="stroke_subtle">#262A38</color>
 
-    <color name="accent_teal">#14B8A6</color>
-    <color name="accent_teal_pressed">#0D9488</color>
-    <color name="accent_on_teal">#042F2E</color>
+    <color name="accent_brand">#E50914</color>
+    <color name="accent_brand_hover">#FF2430</color>
+    <color name="accent_brand_soft">#2AE50914</color>
+    <color name="accent_on_brand">#FFFFFF</color>
     <color name="accent_sky">#38BDF8</color>
 
-    <color name="text_primary">#F1F5F9</color>
-    <color name="text_secondary">#94A3B8</color>
+    <color name="text_primary">#F5F6FA</color>
+    <color name="text_secondary">#98A0B3</color>
 
     <color name="status_live">#22C55E</color>
     <color name="status_buffering">#F59E0B</color>
-    <color name="status_error_bg">#2D1619</color>
+    <color name="status_error_bg">#2A1215</color>
     <color name="status_error_stroke">#7F1D1D</color>
     <color name="status_error_text">#FCA5A5</color>
     <color name="black">#000000</color>

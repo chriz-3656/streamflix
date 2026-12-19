@@ -11,8 +11,8 @@ android {
         applicationId = "com.streamflix.mobile"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.6.0"
+        versionCode = 3
+        versionName = "2.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -1,11 +1,14 @@
 package com.streamflix.mobile
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -13,6 +16,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import coil.imageLoader
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.streamflix.mobile.data.Channel
 import com.streamflix.mobile.data.M3uParser
 import com.streamflix.mobile.data.PlaylistSource
@@ -31,7 +36,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: ChannelAdapter
 
     private var currentTab = Tab.CHANNELS
-    private var currentPlaylist = PlaylistSource.GLOBAL
+    private var currentSource = PlaylistSource.GLOBAL
+    private var activeLanguage: PlaylistSource? = null
     private var allChannels: List<Channel> = emptyList()
     private var displayedChannels: List<Channel> = emptyList()
     private var favoriteUrls: Set<String> = emptySet()
@@ -40,7 +46,7 @@ class MainActivity : AppCompatActivity() {
     private var loadJob: Job? = null
     private var filterJob: Job? = null
 
-    private enum class Tab { CHANNELS, FAVORITES, RECENT, STREAM }
+    private enum class Tab { CHANNELS, FAVORITES, RECENT, STREAM, SETTINGS }
 
     private companion object {
         const val SAMPLE_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
@@ -56,19 +62,26 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         applyInsets()
-        currentPlaylist = StreamFlixRepository.getPreferredPlaylist(this)
+        val saved = StreamFlixRepository.getPreferredPlaylist(this)
+        if (saved.isLanguage) {
+            activeLanguage = saved
+        } else {
+            currentSource = saved
+        }
+        updateFilterButtons()
         refreshFavoriteSet()
         setupRecyclerView()
-        setupPlaylistChips()
+        setupRegionAndLanguagePickers()
         setupCategoryChips()
         setupSearch()
         setupStreamTab()
+        setupSettingsTab()
         setupBottomNav()
 
-        binding.swipeRefresh.setColorSchemeResources(R.color.accent_teal)
+        binding.swipeRefresh.setColorSchemeResources(R.color.accent_brand)
         binding.swipeRefresh.setOnRefreshListener {
             if (currentTab == Tab.CHANNELS) {
-                loadSelectedPlaylist(forceRefresh = true)
+                loadActiveSource(forceRefresh = true)
             } else {
                 refreshLocalTab()
                 binding.swipeRefresh.isRefreshing = false
@@ -76,7 +89,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.emptyRetryButton.setOnClickListener {
-            loadSelectedPlaylist(forceRefresh = true)
+            loadActiveSource(forceRefresh = true)
         }
 
         binding.clearRecentButton.setOnClickListener {
@@ -84,7 +97,7 @@ class MainActivity : AppCompatActivity() {
             refreshLocalTab()
         }
 
-        loadSelectedPlaylist(forceRefresh = false)
+        loadActiveSource(forceRefresh = false)
     }
 
     override fun onResume() {
@@ -92,6 +105,10 @@ class MainActivity : AppCompatActivity() {
         refreshFavoriteSet()
         if (currentTab == Tab.FAVORITES || currentTab == Tab.RECENT) {
             refreshLocalTab()
+        } else if (currentTab == Tab.SETTINGS) {
+            updateCacheSummary()
+            binding.settingAutoSkip.isChecked = StreamFlixRepository.isAutoSkipEnabled(this)
+            binding.settingAutoPip.isChecked = StreamFlixRepository.isAutoPipEnabled(this)
         } else if (currentTab == Tab.CHANNELS) {
             adapter.notifyDataSetChanged()
         }
@@ -122,9 +139,7 @@ class MainActivity : AppCompatActivity() {
             onFavoriteClick = { channel ->
                 val added = StreamFlixRepository.toggleFavorite(this, channel)
                 favoriteUrls = if (added) favoriteUrls + channel.url else favoriteUrls - channel.url
-                if (currentTab == Tab.FAVORITES) {
-                    refreshLocalTab()
-                }
+                if (currentTab == Tab.FAVORITES) refreshLocalTab()
             }
         )
         binding.channelsRecyclerView.layoutManager = LinearLayoutManager(this)
@@ -132,33 +147,59 @@ class MainActivity : AppCompatActivity() {
         binding.channelsRecyclerView.setHasFixedSize(true)
     }
 
-    private fun setupPlaylistChips() {
-        val checkedId = when (currentPlaylist) {
-            PlaylistSource.GLOBAL -> R.id.chipPlaylistGlobal
-            PlaylistSource.INDIA -> R.id.chipPlaylistIndia
-            PlaylistSource.ITALY_LIVE -> R.id.chipPlaylistItaly
-            PlaylistSource.ITALY_CURATED -> R.id.chipPlaylistItalyCurated
-        }
-        binding.playlistChipGroup.check(checkedId)
+    private fun updateFilterButtons() {
+        binding.regionPickerButton.text = if (activeLanguage == null) currentSource.label else "Region"
+        binding.languagePickerButton.text = activeLanguage?.label ?: "Language"
+    }
 
-        binding.playlistChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            val id = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
-            val next = when (id) {
-                R.id.chipPlaylistIndia -> PlaylistSource.INDIA
-                R.id.chipPlaylistItaly -> PlaylistSource.ITALY_LIVE
-                R.id.chipPlaylistItalyCurated -> PlaylistSource.ITALY_CURATED
-                else -> PlaylistSource.GLOBAL
-            }
-            if (next != currentPlaylist) {
-                currentPlaylist = next
-                StreamFlixRepository.setPreferredPlaylist(this, next)
-                binding.searchEditText.setText("")
-                searchQuery = ""
-                binding.categoryChipGroup.check(R.id.catAll)
-                selectedCategory = "all"
-                loadSelectedPlaylist(forceRefresh = false)
-            }
+    private fun setupRegionAndLanguagePickers() {
+        binding.regionPickerButton.setOnClickListener {
+            val regions = PlaylistSource.regions
+            val labels = regions.map { it.label }.toTypedArray()
+            val selected = if (activeLanguage == null) regions.indexOf(currentSource).coerceAtLeast(0) else -1
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Select Region / Country")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    activeLanguage = null
+                    currentSource = regions[which]
+                    StreamFlixRepository.setPreferredPlaylist(this, currentSource)
+                    resetFiltersAndReload()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
         }
+
+        binding.languagePickerButton.setOnClickListener {
+            val langs = PlaylistSource.languages
+            val labels = (listOf("All Languages (Use Region)") + langs.map { it.label }).toTypedArray()
+            val selected = activeLanguage?.let { langs.indexOf(it) + 1 } ?: 0
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Filter by Language")
+                .setSingleChoiceItems(labels, selected) { dialog, which ->
+                    if (which == 0) {
+                        activeLanguage = null
+                        StreamFlixRepository.setPreferredPlaylist(this, currentSource)
+                    } else {
+                        val lang = langs[which - 1]
+                        activeLanguage = lang
+                        StreamFlixRepository.setPreferredPlaylist(this, lang)
+                    }
+                    resetFiltersAndReload()
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+    }
+
+    private fun resetFiltersAndReload() {
+        updateFilterButtons()
+        binding.searchEditText.setText("")
+        searchQuery = ""
+        binding.categoryChipGroup.check(R.id.catAll)
+        selectedCategory = "all"
+        loadActiveSource(forceRefresh = false)
     }
 
     private fun setupCategoryChips() {
@@ -215,6 +256,63 @@ class MainActivity : AppCompatActivity() {
         binding.chipSampleMp4.setOnClickListener { fillAndPlaySample(SAMPLE_MP4) }
     }
 
+    private fun setupSettingsTab() {
+        binding.settingAutoSkip.isChecked = StreamFlixRepository.isAutoSkipEnabled(this)
+        binding.settingAutoSkip.setOnCheckedChangeListener { _, checked ->
+            StreamFlixRepository.setAutoSkipEnabled(this, checked)
+        }
+
+        binding.settingAutoPip.isChecked = StreamFlixRepository.isAutoPipEnabled(this)
+        binding.settingAutoPip.setOnCheckedChangeListener { _, checked ->
+            StreamFlixRepository.setAutoPipEnabled(this, checked)
+        }
+
+        binding.btnClearPlaylistCache.setOnClickListener {
+            StreamFlixRepository.clearPlaylistCache(this)
+            updateCacheSummary()
+            Toast.makeText(this, "Playlist cache cleared", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnClearAllCache.setOnClickListener {
+            StreamFlixRepository.clearAllCache(this)
+            runCatching { imageLoader.memoryCache?.clear() }
+            runCatching { imageLoader.diskCache?.clear() }
+            updateCacheSummary()
+            Toast.makeText(this, "All cache cleared", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnClearHistorySettings.setOnClickListener {
+            StreamFlixRepository.clearRecent(this)
+            Toast.makeText(this, "Watch history cleared", Toast.LENGTH_SHORT).show()
+        }
+
+        binding.linkWebsite.setOnClickListener { openExternal("https://streamflix-watch.pages.dev/") }
+        binding.linkGithubRepo.setOnClickListener { openExternal("https://github.com/chriz-3656/streamflix") }
+        binding.linkReleases.setOnClickListener { openExternal("https://github.com/chriz-3656/streamflix/releases") }
+        binding.linkEmail.setOnClickListener { openExternal("mailto:chrizmonsaji@proton.me") }
+        binding.linkInstagram.setOnClickListener { openExternal("https://instagram.com/chriz__3656") }
+        binding.linkDiscord.setOnClickListener {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("Discord", "chriz3656"))
+            Toast.makeText(this, "Copied Discord handle: chriz3656", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateCacheSummary() {
+        val playlistSize = StreamFlixRepository.formatBytes(StreamFlixRepository.getPlaylistCacheBytes(this))
+        val imageSize = StreamFlixRepository.formatBytes(StreamFlixRepository.getImageCacheBytes(this))
+        val totalSize = StreamFlixRepository.formatBytes(StreamFlixRepository.getTotalCacheBytes(this))
+        binding.cacheSummaryText.text = "Playlists: $playlistSize  •  Logos: $imageSize  •  Total: $totalSize"
+    }
+
+    private fun openExternal(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(this, "No app found to open link", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun fillAndPlaySample(url: String) {
         binding.customUrlEditText.setText(url)
         binding.customUrlEditText.setSelection(url.length)
@@ -250,6 +348,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_favorites -> Tab.FAVORITES
                 R.id.nav_recent -> Tab.RECENT
                 R.id.nav_stream -> Tab.STREAM
+                R.id.nav_settings -> Tab.SETTINGS
                 else -> Tab.CHANNELS
             }
             updateTabVisibility()
@@ -258,11 +357,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabVisibility() {
+        binding.browseContainer.visibility = if (currentTab in listOf(Tab.CHANNELS, Tab.FAVORITES, Tab.RECENT)) View.VISIBLE else View.GONE
+        binding.streamTabContainer.visibility = if (currentTab == Tab.STREAM) View.VISIBLE else View.GONE
+        binding.settingsTabContainer.visibility = if (currentTab == Tab.SETTINGS) View.VISIBLE else View.GONE
+
         when (currentTab) {
             Tab.CHANNELS -> {
-                binding.browseContainer.visibility = View.VISIBLE
-                binding.streamTabContainer.visibility = View.GONE
-                binding.playlistScroll.visibility = View.VISIBLE
+                binding.regionLangBar.visibility = View.VISIBLE
                 binding.categoryScroll.visibility = View.VISIBLE
                 binding.searchLayout.visibility = View.VISIBLE
                 binding.clearRecentButton.visibility = View.GONE
@@ -272,9 +373,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             Tab.FAVORITES -> {
-                binding.browseContainer.visibility = View.VISIBLE
-                binding.streamTabContainer.visibility = View.GONE
-                binding.playlistScroll.visibility = View.GONE
+                binding.regionLangBar.visibility = View.GONE
                 binding.categoryScroll.visibility = View.GONE
                 binding.searchLayout.visibility = View.GONE
                 binding.clearRecentButton.visibility = View.GONE
@@ -284,9 +383,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             Tab.RECENT -> {
-                binding.browseContainer.visibility = View.VISIBLE
-                binding.streamTabContainer.visibility = View.GONE
-                binding.playlistScroll.visibility = View.GONE
+                binding.regionLangBar.visibility = View.GONE
                 binding.categoryScroll.visibility = View.GONE
                 binding.searchLayout.visibility = View.GONE
                 binding.clearRecentButton.visibility = View.VISIBLE
@@ -296,11 +393,16 @@ class MainActivity : AppCompatActivity() {
             }
 
             Tab.STREAM -> {
-                binding.browseContainer.visibility = View.GONE
-                binding.streamTabContainer.visibility = View.VISIBLE
                 binding.clearRecentButton.visibility = View.GONE
                 binding.channelCountPill.visibility = View.GONE
-                binding.headerTitle.setText(R.string.tab_stream)
+                binding.headerTitle.setText(R.string.direct_stream_title)
+            }
+
+            Tab.SETTINGS -> {
+                binding.clearRecentButton.visibility = View.GONE
+                binding.channelCountPill.visibility = View.GONE
+                binding.headerTitle.setText(R.string.tab_settings)
+                updateCacheSummary()
             }
         }
     }
@@ -325,9 +427,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadSelectedPlaylist(forceRefresh: Boolean) {
+    private fun loadActiveSource(forceRefresh: Boolean) {
         loadJob?.cancel()
-        val source = currentPlaylist
+        val source = activeLanguage ?: currentSource
         binding.swipeRefresh.isRefreshing = true
         binding.emptyState.visibility = View.GONE
         binding.emptyRetryButton.visibility = View.GONE
@@ -339,9 +441,7 @@ class MainActivity : AppCompatActivity() {
             }.onSuccess { channels ->
                 allChannels = channels
                 binding.swipeRefresh.isRefreshing = false
-                if (currentTab == Tab.CHANNELS) {
-                    applyFiltersAsync()
-                }
+                if (currentTab == Tab.CHANNELS) applyFiltersAsync()
             }.onFailure { err ->
                 allChannels = emptyList()
                 displayedChannels = emptyList()
@@ -403,8 +503,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openPlayer(channel: Channel, useCurrentList: Boolean = true) {
-        val listForZap = if (useCurrentList) displayedChannels else emptyList()
-        StreamFlixRepository.setActivePlaylist(listForZap)
+        StreamFlixRepository.setActivePlaylist(if (useCurrentList) displayedChannels else emptyList())
         StreamFlixRepository.addRecent(this, channel)
         startActivity(PlayerActivity.createIntent(this, channel))
     }

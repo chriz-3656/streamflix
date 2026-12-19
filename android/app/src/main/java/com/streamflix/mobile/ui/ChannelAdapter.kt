@@ -69,7 +69,7 @@ class ChannelAdapter(
             binding.favToggleButton.setColorFilter(
                 ContextCompat.getColor(
                     binding.root.context,
-                    if (fav) R.color.accent_teal else R.color.text_secondary
+                    if (fav) R.color.accent_brand else R.color.text_secondary
                 )
             )
 

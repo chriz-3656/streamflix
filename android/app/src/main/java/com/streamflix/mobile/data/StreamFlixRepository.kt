@@ -15,6 +15,7 @@ object StreamFlixRepository {
     private const val KEY_RECENT = "recent_v1"
     private const val KEY_PLAYLIST = "preferred_playlist"
     private const val KEY_AUTO_SKIP = "auto_skip_on_error"
+    private const val KEY_AUTO_PIP = "auto_pip_on_leave"
     private const val CACHE_TTL_MS = 30L * 60L * 1000L
     private const val MAX_RECENT = 30
     private const val MAX_FAVORITES = 200
@@ -75,7 +76,7 @@ object StreamFlixRepository {
             connectTimeout = 15_000
             readTimeout = 20_000
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) StreamFlixMobile/2.6")
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) StreamFlixMobile/2.7")
         }
         return try {
             val code = conn.responseCode
@@ -88,6 +89,7 @@ object StreamFlixRepository {
         }
     }
 
+    // Settings
     fun getPreferredPlaylist(context: Context): PlaylistSource {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return PlaylistSource.fromKey(prefs.getString(KEY_PLAYLIST, PlaylistSource.GLOBAL.key))
@@ -111,6 +113,58 @@ object StreamFlixRepository {
             .apply()
     }
 
+    fun isAutoPipEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_PIP, true)
+
+    fun setAutoPipEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_AUTO_PIP, enabled)
+            .apply()
+    }
+
+    // Cache Management
+    fun getPlaylistCacheBytes(context: Context): Long {
+        val files = context.cacheDir.listFiles { f -> f.name.startsWith("playlist_") && f.name.endsWith(".m3u") }
+            ?: return 0L
+        return files.sumOf { it.length() }
+    }
+
+    fun getImageCacheBytes(context: Context): Long {
+        val imgDir = File(context.cacheDir, "image_cache")
+        return folderSize(imgDir)
+    }
+
+    fun getTotalCacheBytes(context: Context): Long = folderSize(context.cacheDir)
+
+    fun clearPlaylistCache(context: Context) {
+        memoryCache.clear()
+        context.cacheDir.listFiles { f -> f.name.startsWith("playlist_") && f.name.endsWith(".m3u") }
+            ?.forEach { it.delete() }
+    }
+
+    fun clearAllCache(context: Context) {
+        memoryCache.clear()
+        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+    }
+
+    private fun folderSize(dir: File): Long {
+        if (!dir.exists()) return 0L
+        return if (dir.isFile) {
+            dir.length()
+        } else {
+            dir.listFiles()?.sumOf { folderSize(it) } ?: 0L
+        }
+    }
+
+    fun formatBytes(bytes: Long): String = when {
+        bytes < 1024L -> "$bytes B"
+        bytes < 1024L * 1024L -> String.format("%.1f KB", bytes / 1024.0)
+        else -> String.format("%.2f MB", bytes / (1024.0 * 1024.0))
+    }
+
+    // Favorites & Recent
     fun getFavorites(context: Context): List<Channel> = readChannelList(context, KEY_FAVORITES)
 
     fun isFavorite(context: Context, url: String): Boolean =

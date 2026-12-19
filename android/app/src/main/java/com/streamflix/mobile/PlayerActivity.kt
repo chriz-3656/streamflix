@@ -1,12 +1,15 @@
 package com.streamflix.mobile
 
+import android.annotation.SuppressLint
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.view.MotionEvent
 import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
@@ -19,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -47,8 +51,13 @@ class PlayerActivity : AppCompatActivity() {
     private var currentChannel: Channel? = null
     private var currentIndex: Int = -1
     private var isFullscreen: Boolean = false
+    private var isMiniPlayer: Boolean = false
     private var autoSkipJob: Job? = null
     private var favoriteUrls: Set<String> = emptySet()
+
+    // Drag offsets for movable mini-player window
+    private var dragDX = 0f
+    private var dragDY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,6 +78,7 @@ class PlayerActivity : AppCompatActivity() {
 
         setupUpNextList()
         bindControls()
+        setupDraggableMiniPlayer()
 
         binding.autoSkipSwitch.isChecked = StreamFlixRepository.isAutoSkipEnabled(this)
         binding.autoSkipSwitch.setOnCheckedChangeListener { _, checked ->
@@ -77,11 +87,13 @@ class PlayerActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (isFullscreen) {
-                    applyFullscreen(false)
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                when {
+                    isFullscreen -> applyFullscreen(false)
+                    isMiniPlayer -> setMiniPlayerMode(false)
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
                 }
             }
         })
@@ -132,7 +144,11 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun bindControls() {
         binding.backButton.setOnClickListener {
-            if (isFullscreen) applyFullscreen(false) else finish()
+            when {
+                isFullscreen -> applyFullscreen(false)
+                isMiniPlayer -> setMiniPlayerMode(false)
+                else -> finish()
+            }
         }
 
         binding.playPauseButton.setOnClickListener {
@@ -156,7 +172,19 @@ class PlayerActivity : AppCompatActivity() {
             upNextAdapter.notifyDataSetChanged()
         }
 
-        binding.fullscreenButton.setOnClickListener { applyFullscreen(!isFullscreen) }
+        binding.miniPlayerButton.setOnClickListener {
+            setMiniPlayerMode(!isMiniPlayer)
+        }
+
+        binding.miniExpandButton.setOnClickListener {
+            setMiniPlayerMode(false)
+        }
+
+        binding.fullscreenButton.setOnClickListener {
+            if (isMiniPlayer) setMiniPlayerMode(false)
+            applyFullscreen(!isFullscreen)
+        }
+
         binding.retryButton.setOnClickListener {
             currentChannel?.let { playChannel(it) }
         }
@@ -166,6 +194,88 @@ class PlayerActivity : AppCompatActivity() {
             binding.pipButton.setOnClickListener { enterPip() }
         } else {
             binding.pipButton.visibility = View.GONE
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupDraggableMiniPlayer() {
+        binding.videoStage.setOnTouchListener { view, event ->
+            if (!isMiniPlayer) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragDX = view.x - event.rawX
+                    dragDY = view.y - event.rawY
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val parent = binding.playerRoot
+                    val margin = (8 * resources.displayMetrics.density)
+                    val maxX = (parent.width - view.width - margin).coerceAtLeast(margin)
+                    val maxY = (parent.height - view.height - margin).coerceAtLeast(margin)
+                    view.x = (event.rawX + dragDX).coerceIn(margin, maxX)
+                    view.y = (event.rawY + dragDY).coerceIn(margin, maxY)
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    private fun setMiniPlayerMode(enable: Boolean) {
+        if (isFullscreen && enable) applyFullscreen(false)
+        isMiniPlayer = enable
+        val density = resources.displayMetrics.density
+
+        val stageParams = binding.videoStage.layoutParams as ConstraintLayout.LayoutParams
+        val spacerParams = binding.stageSpacer.layoutParams as ConstraintLayout.LayoutParams
+
+        if (enable) {
+            // Collapse spacer so details/Up Next expand cleanly while floating window hovers on top
+            spacerParams.dimensionRatio = null
+            spacerParams.height = 0
+            binding.stageSpacer.layoutParams = spacerParams
+
+            stageParams.width = (208 * density).toInt()
+            stageParams.height = (117 * density).toInt()
+            stageParams.dimensionRatio = null
+            stageParams.topToBottom = ConstraintLayout.LayoutParams.UNSET
+            stageParams.startToStart = ConstraintLayout.LayoutParams.UNSET
+            stageParams.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            stageParams.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            val m = (14 * density).toInt()
+            stageParams.setMargins(m, m, m, m)
+            binding.videoStage.layoutParams = stageParams
+            binding.videoStage.radius = 12f * density
+            binding.videoStage.strokeWidth = (1.5f * density).toInt()
+            binding.playerView.useController = false
+            binding.miniExpandButton.visibility = View.VISIBLE
+            binding.miniHintText.visibility = View.VISIBLE
+            binding.miniPlayerButton.setColorFilter(ContextCompat.getColor(this, R.color.accent_brand_hover))
+        } else {
+            binding.videoStage.translationX = 0f
+            binding.videoStage.translationY = 0f
+
+            spacerParams.dimensionRatio = "16:9"
+            spacerParams.height = 0
+            binding.stageSpacer.layoutParams = spacerParams
+
+            stageParams.width = 0
+            stageParams.height = 0
+            stageParams.dimensionRatio = "16:9"
+            stageParams.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+            stageParams.topToBottom = R.id.playerTopBar
+            stageParams.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            stageParams.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            stageParams.setMargins(0, 0, 0, 0)
+            binding.videoStage.layoutParams = stageParams
+            binding.videoStage.radius = 0f
+            binding.videoStage.strokeWidth = 0
+            binding.playerView.useController = true
+            binding.miniExpandButton.visibility = View.GONE
+            binding.miniHintText.visibility = View.GONE
+            binding.miniPlayerButton.setColorFilter(ContextCompat.getColor(this, R.color.text_secondary))
         }
     }
 
@@ -203,10 +313,8 @@ class PlayerActivity : AppCompatActivity() {
         updateNavButtons()
         updateUpNextSlice()
 
-        // Rebuild HTTP data source per channel so #EXTVLCOPT:http-user-agent is respected.
-        // No Origin/Referer headers are sent; cross-protocol HTTP<->HTTPS redirects are allowed.
         releasePlayer()
-        val ua = channel.userAgent.ifBlank { "Mozilla/5.0 (Linux; Android) StreamFlixMobile/2.6" }
+        val ua = channel.userAgent.ifBlank { "Mozilla/5.0 (Linux; Android) StreamFlixMobile/2.7" }
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(12_000)
@@ -222,7 +330,10 @@ class PlayerActivity : AppCompatActivity() {
 
         exo.addListener(playerListener)
         binding.playerView.player = exo
-        binding.playerView.setFullscreenButtonClickListener { full -> applyFullscreen(full) }
+        binding.playerView.setFullscreenButtonClickListener { full ->
+            if (isMiniPlayer) setMiniPlayerMode(false)
+            applyFullscreen(full)
+        }
 
         val mimeType = resolveMimeType(channel.url)
         val itemBuilder = MediaItem.Builder().setUri(channel.url)
@@ -240,7 +351,7 @@ class PlayerActivity : AppCompatActivity() {
             if (fav) R.drawable.ic_heart_filled else R.drawable.ic_heart_outline
         )
         binding.playerFavButton.setColorFilter(
-            ContextCompat.getColor(this, if (fav) R.color.accent_teal else R.color.text_secondary)
+            ContextCompat.getColor(this, if (fav) R.color.accent_brand else R.color.text_secondary)
         )
     }
 
@@ -340,20 +451,34 @@ class PlayerActivity : AppCompatActivity() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             binding.playerTopBar.visibility = View.GONE
             binding.playerDetailsContainer.visibility = View.GONE
+            binding.stageSpacer.visibility = View.GONE
+            binding.videoStage.translationX = 0f
+            binding.videoStage.translationY = 0f
+            params.width = 0
+            params.height = 0
             params.dimensionRatio = null
             params.topToTop = ConstraintLayout.LayoutParams.PARENT_ID
             params.bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
             params.topToBottom = ConstraintLayout.LayoutParams.UNSET
+            params.setMargins(0, 0, 0, 0)
             binding.playerRoot.setPadding(0, 0, 0, 0)
         } else {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             controller.show(WindowInsetsCompat.Type.systemBars())
             binding.playerTopBar.visibility = View.VISIBLE
             binding.playerDetailsContainer.visibility = View.VISIBLE
+            binding.stageSpacer.visibility = View.VISIBLE
+            params.width = 0
+            params.height = 0
             params.dimensionRatio = "16:9"
             params.topToTop = ConstraintLayout.LayoutParams.UNSET
             params.bottomToBottom = ConstraintLayout.LayoutParams.UNSET
+            params.startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+            params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
             params.topToBottom = R.id.playerTopBar
+            params.setMargins(0, 0, 0, 0)
             ViewCompat.requestApplyInsets(binding.playerRoot)
         }
         binding.videoStage.layoutParams = params
@@ -361,6 +486,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun enterPip() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (isMiniPlayer) setMiniPlayerMode(false)
             val params = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
                 .build()
@@ -368,20 +494,32 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            StreamFlixRepository.isAutoPipEnabled(this) &&
+            player?.isPlaying == true
+        ) {
+            enterPip()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         binding.playerTopBar.visibility = if (isInPictureInPictureMode || isFullscreen) View.GONE else View.VISIBLE
         binding.playerDetailsContainer.visibility = if (isInPictureInPictureMode || isFullscreen) View.GONE else View.VISIBLE
-        binding.playerView.useController = !isInPictureInPictureMode
+        binding.stageSpacer.visibility = if (isInPictureInPictureMode || isFullscreen) View.GONE else View.VISIBLE
+        binding.playerView.useController = !isInPictureInPictureMode && !isMiniPlayer
+        binding.miniExpandButton.visibility = if (!isInPictureInPictureMode && isMiniPlayer) View.VISIBLE else View.GONE
     }
 
     private fun resolveMimeType(url: String): String? {
         val path = url.substringBefore('?').substringBefore('#').lowercase()
         return when {
-            path.endsWith(".m3u8") || path.endsWith(".m3u") -> androidx.media3.common.MimeTypes.APPLICATION_M3U8
-            path.endsWith(".mpd") -> androidx.media3.common.MimeTypes.APPLICATION_MPD
-            path.endsWith(".mp4") || path.endsWith(".m4v") -> androidx.media3.common.MimeTypes.VIDEO_MP4
-            path.endsWith(".webm") -> androidx.media3.common.MimeTypes.VIDEO_WEBM
+            path.endsWith(".m3u8") || path.endsWith(".m3u") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+            path.endsWith(".mp4") || path.endsWith(".m4v") -> MimeTypes.VIDEO_MP4
+            path.endsWith(".webm") -> MimeTypes.VIDEO_WEBM
             else -> null
         }
     }

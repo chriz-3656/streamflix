@@ -57,27 +57,6 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Fullscreen-Capable Media3 Player Stage -->
-    <FrameLayout
-        android:id="@+id/videoStage"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:background="@color/black"
-        app:layout_constraintDimensionRatio="16:9"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/playerTopBar">
-
-        <androidx.media3.ui.PlayerView
-            android:id="@+id/playerView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@color/black"
-            app:resize_mode="fit"
-            app:show_buffering="when_playing"
-            app:use_controller="true" />
-    </FrameLayout>
-
     <!-- Details + Controls + Up Next -->
     <LinearLayout
         android:id="@+id/playerDetailsContainer"
@@ -90,7 +69,18 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/videoStage">
+        app:layout_constraintTop_toBottomOf="@id/stageSpacer">
+
+        <TextView
+            android:id="@+id/miniHintText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:gravity="center"
+            android:text="@string/mini_player_hint"
+            android:textColor="@color/accent_brand_hover"
+            android:textSize="11sp"
+            android:visibility="gone" />
 
         <!-- Now Playing Card -->
         <com.google.android.material.card.MaterialCardView
@@ -166,13 +156,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:gravity="center"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <ImageButton
                         android:id="@+id/prevChannelButton"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_prev"
                         android:src="@drawable/ic_prev"
@@ -181,24 +171,24 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/playPauseButton"
                         android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="12dp"
-                        android:layout_marginEnd="12dp"
-                        android:minWidth="128dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginEnd="6dp"
+                        android:minWidth="110dp"
                         android:text="@string/action_pause"
                         android:textAllCaps="false"
-                        android:textColor="@color/accent_on_teal"
+                        android:textColor="@color/accent_on_brand"
                         android:textStyle="bold"
-                        app:backgroundTint="@color/accent_teal"
+                        app:backgroundTint="@color/accent_brand"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_pause"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/accent_on_teal" />
+                        app:iconTint="@color/accent_on_brand" />
 
                     <ImageButton
                         android:id="@+id/nextChannelButton"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_next"
                         android:src="@drawable/ic_next"
@@ -210,9 +200,18 @@
                         android:layout_weight="1" />
 
                     <ImageButton
+                        android:id="@+id/miniPlayerButton"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_mini_player"
+                        android:src="@drawable/ic_mini_player"
+                        app:tint="@color/text_secondary" />
+
+                    <ImageButton
                         android:id="@+id/pipButton"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_pip"
                         android:src="@drawable/ic_pip"
@@ -220,8 +219,8 @@
 
                     <ImageButton
                         android:id="@+id/fullscreenButton"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/action_fullscreen"
                         android:src="@drawable/ic_fullscreen"
@@ -232,7 +231,7 @@
                     android:id="@+id/autoSkipSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="4dp"
                     android:text="@string/auto_skip_label"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
@@ -315,5 +314,60 @@
             android:clipToPadding="false"
             android:paddingBottom="12dp" />
     </LinearLayout>
+
+    <!-- Spacer holding 16:9 slot when docked (collapses in mini-player/fullscreen) -->
+    <View
+        android:id="@+id/stageSpacer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintDimensionRatio="16:9"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/playerTopBar" />
+
+    <!-- Movable / Fullscreen-Capable Media3 Video Stage (drawn ON TOP of details) -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/videoStage"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:elevation="12dp"
+        app:cardBackgroundColor="@color/black"
+        app:cardCornerRadius="0dp"
+        app:cardElevation="12dp"
+        app:layout_constraintDimensionRatio="16:9"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/playerTopBar"
+        app:strokeColor="@color/accent_brand"
+        app:strokeWidth="0dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/playerView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/black"
+                app:resize_mode="fit"
+                app:show_buffering="when_playing"
+                app:use_controller="true" />
+
+            <!-- Expand overlay button shown only while in draggable mini-player mode -->
+            <ImageButton
+                android:id="@+id/miniExpandButton"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="top|end"
+                android:layout_margin="6dp"
+                android:background="@drawable/bg_red_pill"
+                android:contentDescription="@string/action_fullscreen"
+                android:padding="6dp"
+                android:src="@drawable/ic_fullscreen"
+                android:visibility="gone"
+                app:tint="@color/text_primary" />
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

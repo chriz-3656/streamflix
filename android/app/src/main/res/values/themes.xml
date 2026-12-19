@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.StreamFlixMobile" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/accent_teal</item>
-        <item name="colorOnPrimary">@color/accent_on_teal</item>
-        <item name="colorSecondary">@color/accent_sky</item>
+        <item name="colorPrimary">@color/accent_brand</item>
+        <item name="colorOnPrimary">@color/accent_on_brand</item>
+        <item name="colorSecondary">@color/accent_brand_hover</item>
         <item name="android:colorBackground">@color/bg_canvas</item>
         <item name="colorSurface">@color/bg_surface</item>
         <item name="colorSurfaceVariant">@color/bg_surface_alt</item>
@@ -12,5 +12,11 @@
         <item name="android:statusBarColor">@color/bg_canvas</item>
         <item name="android:navigationBarColor">@color/bg_canvas</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/bg_canvas</item>
+    </style>
+
+    <style name="Theme.StreamFlixMobile.Splash" parent="Theme.StreamFlixMobile">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/bg_canvas</item>
     </style>
 </resources>

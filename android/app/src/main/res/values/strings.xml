@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">StreamFlix</string>
-    <string name="subtitle_mobile">Live IPTV • v2.6.0</string>
+    <string name="subtitle_mobile">Live IPTV • v2.7.0</string>
     <string name="tab_channels">Channels</string>
     <string name="tab_favorites">Favorites</string>
     <string name="tab_recent">Recent</string>
-    <string name="tab_stream">Stream URL</string>
+    <string name="tab_stream">Stream</string>
+    <string name="tab_settings">Settings</string>
     <string name="search_hint">Search channels or categories…</string>
     <string name="url_label">Stream URL (HTTP / HTTPS)</string>
     <string name="url_hint">https://example.com/live/stream.m3u8</string>
@@ -15,7 +16,8 @@
     <string name="action_paste">Paste</string>
     <string name="action_clear_recent">Clear</string>
     <string name="action_fullscreen">Fullscreen</string>
-    <string name="action_pip">PiP</string>
+    <string name="action_pip">System PiP</string>
+    <string name="action_mini_player">Floating mini-player</string>
     <string name="action_prev">Previous channel</string>
     <string name="action_next">Next channel</string>
     <string name="action_favorite">Toggle favorite</string>
@@ -32,11 +34,21 @@
     <string name="sample_dash">DASH (.mpd)</string>
     <string name="sample_mp4">MP4 Progressive</string>
     <string name="auto_skip_label">Auto-skip failed channels</string>
+    <string name="auto_pip_label">Auto-enter PiP on Home press</string>
     <string name="up_next_label">Up Next</string>
     <string name="empty_favorites">Tap the heart on any channel to save it here.</string>
     <string name="empty_recent">Channels you watch will appear here.</string>
-    <string name="empty_search">No channels match your search or category filter.</string>
+    <string name="empty_search">No channels match your search or filters.</string>
     <string name="direct_stream_title">Direct URL Player</string>
     <string name="direct_stream_desc">Play any HTTP/HTTPS HLS (.m3u8), DASH (.mpd), MP4, or WebM stream directly with native Media3 — no WebView or CORS limits.</string>
     <string name="play_url_btn">Play Stream</string>
+    <string name="settings_playback">Playback</string>
+    <string name="settings_cache">Cache &amp; Storage</string>
+    <string name="settings_creator">Creator &amp; Links</string>
+    <string name="settings_about">About StreamFlix</string>
+    <string name="creator_name">Chris (@chriz-3656)</string>
+    <string name="creator_role">Creator &amp; Developer of StreamFlix</string>
+    <string name="disclaimer_text">StreamFlix is a video player interface. It does not host or distribute any media content; playlists come from publicly available sources such as IPTV-org or user-provided URLs.</string>
+    <string name="mini_player_hint">Drag mini window anywhere • Tap expand to restore</string>
+    <string name="splash_tagline">Live TV, zero clutter.</string>
 </resources>

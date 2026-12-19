@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@color/bg_canvas">
 
-    <!-- Top Brand Header -->
+    <!-- Top Brand Header (Website Color Scheme) -->
     <LinearLayout
         android:id="@+id/topHeader"
         android:layout_width="0dp"
@@ -25,7 +25,7 @@
             android:layout_width="34dp"
             android:layout_height="34dp"
             android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_launcher_signal" />
+            android:src="@drawable/streamflix_logo" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -56,12 +56,12 @@
             android:id="@+id/channelCountPill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_status_pill"
+            android:background="@drawable/bg_red_pill"
             android:paddingStart="10dp"
             android:paddingTop="4dp"
             android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:textColor="@color/accent_sky"
+            android:textColor="@color/text_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -74,7 +74,7 @@
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:text="@string/action_clear_recent"
-            android:textColor="@color/accent_teal"
+            android:textColor="@color/accent_brand_hover"
             android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>
@@ -90,54 +90,57 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/topHeader">
 
-        <!-- Playlist Switcher (Channels tab only) -->
-        <HorizontalScrollView
-            android:id="@+id/playlistScroll"
+        <!-- Region & Language Filter Bar -->
+        <LinearLayout
+            android:id="@+id/regionLangBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:clipToPadding="false"
+            android:orientation="horizontal"
             android:paddingStart="16dp"
+            android:paddingTop="2dp"
             android:paddingEnd="16dp"
-            android:scrollbars="none">
+            android:paddingBottom="6dp">
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/playlistChipGroup"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/regionPickerButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Region: Global"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@color/bg_surface"
+                app:cornerRadius="10dp"
+                app:icon="@drawable/ic_globe"
+                app:iconSize="16dp"
+                app:iconTint="@color/accent_brand_hover"
+                app:strokeColor="@color/stroke_subtle" />
 
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipPlaylistGlobal"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="Global" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipPlaylistIndia"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="India" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipPlaylistItaly"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Italy (Live)" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/chipPlaylistItalyCurated"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="IT Curated" />
-            </com.google.android.material.chip.ChipGroup>
-        </HorizontalScrollView>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/languagePickerButton"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Language: All"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@color/bg_surface"
+                app:cornerRadius="10dp"
+                app:icon="@drawable/ic_language"
+                app:iconSize="16dp"
+                app:iconTint="@color/accent_brand_hover"
+                app:strokeColor="@color/stroke_subtle" />
+        </LinearLayout>
 
         <!-- Search Input -->
         <com.google.android.material.textfield.TextInputLayout
@@ -146,14 +149,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
-            android:layout_marginTop="4dp"
             android:layout_marginEnd="16dp"
             app:boxBackgroundColor="@color/bg_surface"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
             app:boxCornerRadiusTopEnd="12dp"
             app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="@color/accent_teal"
+            app:boxStrokeColor="@color/accent_brand"
             app:endIconMode="clear_text"
             app:hintEnabled="false">
 
@@ -360,7 +362,7 @@
                             android:paddingEnd="9dp"
                             android:paddingBottom="3dp"
                             android:text="AUTO"
-                            android:textColor="@color/accent_sky"
+                            android:textColor="@color/accent_brand_hover"
                             android:textSize="11sp"
                             android:textStyle="bold" />
 
@@ -375,7 +377,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="36dp"
                             android:text="@string/action_paste"
-                            android:textColor="@color/accent_teal"
+                            android:textColor="@color/accent_brand_hover"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -389,7 +391,7 @@
                         app:boxCornerRadiusBottomStart="12dp"
                         app:boxCornerRadiusTopEnd="12dp"
                         app:boxCornerRadiusTopStart="12dp"
-                        app:boxStrokeColor="@color/accent_teal"
+                        app:boxStrokeColor="@color/accent_brand"
                         app:endIconMode="clear_text">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -420,14 +422,14 @@
                         android:layout_marginTop="14dp"
                         android:text="@string/play_url_btn"
                         android:textAllCaps="false"
-                        android:textColor="@color/accent_on_teal"
+                        android:textColor="@color/accent_on_brand"
                         android:textSize="15sp"
                         android:textStyle="bold"
-                        app:backgroundTint="@color/accent_teal"
+                        app:backgroundTint="@color/accent_brand"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_play"
                         app:iconGravity="textStart"
-                        app:iconTint="@color/accent_on_teal" />
+                        app:iconTint="@color/accent_on_brand" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -479,14 +481,357 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- Bottom Navigation -->
+    <!-- Settings / Cache / Creator / Links Tab -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsTabContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:padding="16dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/bottomNav"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topHeader">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Brand Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/bg_surface"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="16dp">
+
+                    <ImageView
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:contentDescription="@string/app_name"
+                        android:src="@drawable/streamflix_logo" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="14dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="StreamFlix Mobile"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Version 2.7.0 • Native Media3"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Playback Settings -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="6dp"
+                android:text="@string/settings_playback"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/bg_surface"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/settingAutoSkip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/auto_skip_label"
+                        android:textColor="@color/text_primary" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@color/stroke_subtle" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/settingAutoPip"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/auto_pip_label"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Cache Management -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="6dp"
+                android:text="@string/settings_cache"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/bg_surface"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:id="@+id/cacheSummaryText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Calculating cache usage…"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnClearPlaylistCache"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="Clear Playlists"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            app:strokeColor="@color/stroke_subtle" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnClearAllCache"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="Clear All Cache"
+                            android:textAllCaps="false"
+                            android:textColor="@color/accent_on_brand"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/accent_brand" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnClearHistorySettings"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginTop="4dp"
+                        android:text="Clear Watch History"
+                        android:textColor="@color/accent_brand_hover"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Creator Details & Links -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:layout_marginBottom="6dp"
+                android:text="@string/settings_creator"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/bg_surface"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/creator_name"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        android:text="@string/creator_role"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkWebsite"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:gravity="start|center_vertical"
+                        android:text="Live Website • streamflix-watch.pages.dev"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_external"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/accent_brand_hover"
+                        app:strokeColor="@color/stroke_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkGithubRepo"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="GitHub • chriz-3656/streamflix"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_external"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/accent_brand_hover"
+                        app:strokeColor="@color/stroke_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkReleases"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="Releases &amp; Downloads"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_external"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/accent_brand_hover"
+                        app:strokeColor="@color/stroke_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkEmail"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="Email • chrizmonsaji@proton.me"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_external"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/accent_brand_hover"
+                        app:strokeColor="@color/stroke_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkInstagram"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="Instagram • @chriz__3656"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:icon="@drawable/ic_external"
+                        app:iconSize="16dp"
+                        app:iconTint="@color/accent_brand_hover"
+                        app:strokeColor="@color/stroke_subtle" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/linkDiscord"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="6dp"
+                        android:gravity="start|center_vertical"
+                        android:text="Discord • chriz3656 (tap to copy)"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        app:strokeColor="@color/stroke_subtle" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Disclaimer -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:text="@string/disclaimer_text"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Bottom Navigation (5 tabs) -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottomNav"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:background="@color/bg_surface"
         app:itemActiveIndicatorStyle="@null"
-        app:itemIconTint="@color/accent_teal"
+        app:itemIconTint="@color/accent_brand_hover"
         app:itemTextColor="@color/text_primary"
         app:labelVisibilityMode="labeled"
         app:layout_constraintBottom_toBottomOf="parent"
