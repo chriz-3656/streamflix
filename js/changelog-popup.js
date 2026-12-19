@@ -2,14 +2,26 @@
   'use strict';
 
   const U = window.StreamFlixUtils;
-  const CURRENT_VERSION = '2.7.0';
+  const CURRENT_VERSION = '2.8.0';
   const STORAGE_KEY = 'streamflix-whats-new-seen';
 
   const CHANGELOG_ENTRIES = [
     {
-      version: '2.7.0',
+      version: '2.8.0',
       date: '2026-12-19',
       tag: 'Latest',
+      items: [
+        'Android auto-update detection on startup + manual Update Checker in Settings.',
+        'In-app APK downloader with live progress bar and Android 8+ install-permission flow.',
+        'Conflict-free upgrades (same package ID & signing key, bumped versionCode = 4).',
+        'Automatic cleanup of temporary update APK after installing the new version.',
+        'Automatic post-update "What\'s New" changelog dialog inside the Android app.'
+      ]
+    },
+    {
+      version: '2.7.0',
+      date: '2026-12-19',
+      tag: 'Previous',
       items: [
         'Launched native Android APK (Kotlin + Media3) — smooth playback, no WebView, no CORS limits.',
         'Website Obsidian + Red theme, real StreamFlix logo & animated splash screen on Android.',

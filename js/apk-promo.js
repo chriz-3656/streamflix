@@ -50,13 +50,13 @@
       'strong',
       '',
       isAndroid()
-        ? 'Better Playback on Android App (v2.7.0)'
-        : 'Get the StreamFlix Android APK (v2.7.0)'
+        ? 'Better Playback on Android App (v2.8.0)'
+        : 'Get the StreamFlix Android APK (v2.8.0)'
     );
     const sub = makeEl(
       'span',
       '',
-      'Native Media3 player, no CORS blocks, 14 regions, 11 languages & draggable PiP.'
+      'Native Media3 player, no CORS blocks, auto-updates, 14 regions, 11 languages & draggable PiP.'
     );
     textWrap.append(heading, sub);
 

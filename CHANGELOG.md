@@ -2,6 +2,16 @@
 
 All notable changes to **StreamFlix** are documented in this file.
 
+## [2.8.0] - 2026-12-19
+
+### Added
+- **Auto-Update Detection (Android)**: Checks GitHub Releases quietly on startup for newer APK releases.
+- **Update Checker in Settings (Android)**: Displays current version, auto-check switch, and manual **Check for Updates** button.
+- **In-App APK Download & Installer**: Downloads updates with a live progress dialog (`%` and MB), guides users through Android 8+ *Install unknown apps* permission, and launches the system installer via scoped `FileProvider`.
+- **Conflict-Free Upgrades**: Keeps `com.streamflix.mobile` application ID and signing key consistent while incrementing `versionCode = 4`.
+- **Auto APK Cleanup**: Automatically removes downloaded `.apk` / `.tmp` files from `cacheDir/updates/` on launch after upgrading.
+- **Post-Update Changelog Dialog**: Shows the latest release changelog once right after updating completes.
+
 ## [2.7.0] - 2026-12-19
 
 ### Added

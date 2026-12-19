@@ -12,7 +12,7 @@ StreamFlix plays live TV channels from open M3U playlists (Global, India, Italy 
 - [About](https://streamflix-watch.pages.dev/about.html): Architecture overview, tech stack, disclaimer, and creator contact links.
 
 ## Downloads & Releases
-- [Android APK v2.7.0](https://github.com/chriz-3656/streamflix/releases/download/v2.7.0/StreamFlix-v2.7.0.apk)
+- [Android APK v2.8.0](https://github.com/chriz-3656/streamflix/releases/download/v2.8.0/StreamFlix-v2.8.0.apk)
 - [Windows Setup v2.6.0 (.exe)](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix.Setup.2.6.0.exe)
 - [Linux Debian v2.6.0 (.deb)](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix_2.6.0_amd64.deb)
 - [Linux AppImage v2.6.0](https://github.com/chriz-3656/streamflix/releases/download/v2.6.0/streamflix-2.6.0.AppImage)
