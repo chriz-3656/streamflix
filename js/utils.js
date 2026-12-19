@@ -245,8 +245,22 @@
       lower.includes('live') ||
       lower.includes('stream') ||
       lower.includes('relinker') ||
+      lower.includes('jmp2.uk/') ||
       isYoutubeUrl(clean)
     );
+  }
+
+  function findExtinfComma(line) {
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"' && line[i - 1] !== '\\') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        return i;
+      }
+    }
+    return line.lastIndexOf(',');
   }
 
   function getAttribute(text, attrName) {
@@ -271,7 +285,7 @@
       if (!line) continue;
 
       if (line.startsWith('#EXTINF:')) {
-        const commaIdx = line.indexOf(',');
+        const commaIdx = findExtinfComma(line);
         const attrs = commaIdx >= 0 ? line.slice(0, commaIdx) : line;
         const rawName = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : 'Unknown Channel';
         const cleanName = rawName.replace(/\s*\(\d+p\)$/i, '').trim() || rawName;
