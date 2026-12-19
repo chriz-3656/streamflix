@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StreamFlix Mobile</string>
+    <string name="url_label">Stream URL (HTTP / HTTPS)</string>
+    <string name="url_hint">https://example.com/live/stream.m3u8</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_fullscreen">Fullscreen</string>
+    <string name="action_stop">Stop</string>
+    <string name="status_idle">READY</string>
+    <string name="status_buffering">BUFFERING</string>
+    <string name="status_playing">PLAYING</string>
+    <string name="status_paused">PAUSED</string>
+    <string name="status_ended">ENDED</string>
+    <string name="status_error">ERROR</string>
+    <string name="error_title">Playback Error</string>
+    <string name="samples_label">Quick Test Streams</string>
+    <string name="sample_hls">HLS (.m3u8)</string>
+    <string name="sample_dash">DASH (.mpd)</string>
+    <string name="sample_mp4">MP4 Progressive</string>
+    <string name="formats_note">Native Media3 engine • HLS, DASH, MP4, WebM • HTTP &amp; HTTPS</string>
+    <string name="cors_note">No WebView or CORS limits — direct native streaming.</string>
+</resources>

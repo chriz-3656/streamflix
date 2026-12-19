@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        Permit cleartext HTTP and standard HTTPS connections to arbitrary user-supplied hosts
+        for native Media3/ExoPlayer streaming. Note that CORS is a browser-only restriction
+        and does not apply to native Android HTTP clients.
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
