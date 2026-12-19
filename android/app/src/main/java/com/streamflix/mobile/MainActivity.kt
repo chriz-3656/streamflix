@@ -8,7 +8,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -18,10 +22,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import coil.imageLoader
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.streamflix.mobile.data.AppUpdater
 import com.streamflix.mobile.data.Channel
 import com.streamflix.mobile.data.M3uParser
 import com.streamflix.mobile.data.PlaylistSource
 import com.streamflix.mobile.data.StreamFlixRepository
+import com.streamflix.mobile.data.UpdateInfo
 import com.streamflix.mobile.databinding.ActivityMainBinding
 import com.streamflix.mobile.ui.ChannelAdapter
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +51,9 @@ class MainActivity : AppCompatActivity() {
     private var selectedCategory: String = "all"
     private var loadJob: Job? = null
     private var filterJob: Job? = null
+    private var downloadJob: Job? = null
+    private var pendingInstallApk: java.io.File? = null
+    private var updateCheckDoneThisSession = false
 
     private enum class Tab { CHANNELS, FAVORITES, RECENT, STREAM, SETTINGS }
 
@@ -52,6 +61,13 @@ class MainActivity : AppCompatActivity() {
         const val SAMPLE_HLS = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
         const val SAMPLE_DASH = "https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd"
         const val SAMPLE_MP4 = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        const val FALLBACK_CHANGELOG =
+            "• Automatic update detection on startup\n" +
+            "• In-app Update Checker in Settings with progress download\n" +
+            "• Safe in-place upgrades with no package conflicts\n" +
+            "• Automatic cleanup of downloaded APK after updating\n" +
+            "• Post-update What's New changelog popup\n" +
+            "• 14 Regions, 11 Languages, Cache Manager & draggable PiP"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,17 +114,31 @@ class MainActivity : AppCompatActivity() {
         }
 
         loadActiveSource(forceRefresh = false)
+        showPostUpdateChangelogIfNeeded()
+        if (!updateCheckDoneThisSession && AppUpdater.isAutoCheckEnabled(this)) {
+            updateCheckDoneThisSession = true
+            checkForUpdates(manual = false)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshFavoriteSet()
+        // If user just returned from granting "Install unknown apps", resume installing immediately
+        pendingInstallApk?.let { apk ->
+            if (apk.exists() && AppUpdater.canInstallPackages(this)) {
+                pendingInstallApk = null
+                AppUpdater.launchInstaller(this, apk)
+                return
+            }
+        }
         if (currentTab == Tab.FAVORITES || currentTab == Tab.RECENT) {
             refreshLocalTab()
         } else if (currentTab == Tab.SETTINGS) {
             updateCacheSummary()
             binding.settingAutoSkip.isChecked = StreamFlixRepository.isAutoSkipEnabled(this)
             binding.settingAutoPip.isChecked = StreamFlixRepository.isAutoPipEnabled(this)
+            binding.settingAutoCheckUpdates.isChecked = AppUpdater.isAutoCheckEnabled(this)
         } else if (currentTab == Tab.CHANNELS) {
             adapter.notifyDataSetChanged()
         }
@@ -265,6 +295,16 @@ class MainActivity : AppCompatActivity() {
         binding.settingAutoPip.isChecked = StreamFlixRepository.isAutoPipEnabled(this)
         binding.settingAutoPip.setOnCheckedChangeListener { _, checked ->
             StreamFlixRepository.setAutoPipEnabled(this, checked)
+        }
+
+        binding.settingAutoCheckUpdates.isChecked = AppUpdater.isAutoCheckEnabled(this)
+        binding.settingAutoCheckUpdates.setOnCheckedChangeListener { _, checked ->
+            AppUpdater.setAutoCheckEnabled(this, checked)
+        }
+
+        binding.updateStatusText.text = "Current version: v${BuildConfig.VERSION_NAME}"
+        binding.btnCheckUpdates.setOnClickListener {
+            checkForUpdates(manual = true)
         }
 
         binding.btnClearPlaylistCache.setOnClickListener {
@@ -506,5 +546,118 @@ class MainActivity : AppCompatActivity() {
         StreamFlixRepository.setActivePlaylist(if (useCurrentList) displayedChannels else emptyList())
         StreamFlixRepository.addRecent(this, channel)
         startActivity(PlayerActivity.createIntent(this, channel))
+    }
+
+    private fun showPostUpdateChangelogIfNeeded() {
+        val result = AppUpdater.consumePostUpdateChangelog(this, FALLBACK_CHANGELOG) ?: return
+        val (version, notes) = result
+        MaterialAlertDialogBuilder(this)
+            .setTitle("What's New in v$version")
+            .setMessage(notes)
+            .setPositiveButton("Got it", null)
+            .show()
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        binding.updateStatusText.text = "Checking for updates… (current v${BuildConfig.VERSION_NAME})"
+        binding.btnCheckUpdates.isEnabled = false
+        lifecycleScope.launch {
+            val info = runCatching { AppUpdater.checkForUpdate() }.getOrNull()
+            binding.btnCheckUpdates.isEnabled = true
+            if (info == null) {
+                binding.updateStatusText.text = "Up to date • v${BuildConfig.VERSION_NAME}"
+                if (manual) {
+                    Toast.makeText(this@MainActivity, "You're on the latest version (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+
+            binding.updateStatusText.text = "Update available: v${info.versionName}"
+            showUpdateAvailableDialog(info)
+        }
+    }
+
+    private fun showUpdateAvailableDialog(info: UpdateInfo) {
+        val sizeText = if (info.apkSizeBytes > 0) " (${StreamFlixRepository.formatBytes(info.apkSizeBytes)})" else ""
+        val message = "A new version v${info.versionName}$sizeText is ready to install.\n\n" +
+            "Your favorites, history, and settings are preserved — the downloaded APK is automatically removed after updating.\n\n" +
+            "Changelog:\n${info.releaseNotes}"
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Update Available • v${info.versionName}")
+            .setMessage(message)
+            .setPositiveButton("Download & Install") { _, _ -> startUpdateDownload(info) }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
+    private fun startUpdateDownload(info: UpdateInfo) {
+        downloadJob?.cancel()
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad, pad, pad / 2)
+        }
+        val statusLabel = TextView(this).apply {
+            text = "Starting download…"
+            setTextColor(getColor(R.color.text_secondary))
+        }
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = false
+            max = 100
+            progress = 0
+            setPadding(0, pad / 2, 0, 0)
+        }
+        container.addView(statusLabel)
+        container.addView(progressBar)
+
+        val dialog: AlertDialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Downloading v${info.versionName}")
+            .setView(container)
+            .setCancelable(false)
+            .setNegativeButton("Cancel") { _, _ -> downloadJob?.cancel() }
+            .show()
+
+        downloadJob = lifecycleScope.launch {
+            runCatching {
+                AppUpdater.downloadApk(this@MainActivity, info) { done, total ->
+                    if (total > 0) {
+                        val pct = ((done * 100) / total).toInt().coerceIn(0, 100)
+                        progressBar.isIndeterminate = false
+                        progressBar.progress = pct
+                        statusLabel.text = "$pct%  •  ${StreamFlixRepository.formatBytes(done)} / ${StreamFlixRepository.formatBytes(total)}"
+                    } else {
+                        progressBar.isIndeterminate = true
+                        statusLabel.text = "Downloaded ${StreamFlixRepository.formatBytes(done)}"
+                    }
+                }
+            }.onSuccess { apkFile ->
+                dialog.dismiss()
+                if (AppUpdater.canInstallPackages(this@MainActivity)) {
+                    AppUpdater.launchInstaller(this@MainActivity, apkFile)
+                } else {
+                    pendingInstallApk = apkFile
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle("Allow App Installs")
+                        .setMessage("Enable \"Install unknown apps\" for StreamFlix to complete the update.")
+                        .setPositiveButton("Open Settings") { _, _ ->
+                            AppUpdater.openInstallPermissionSettings(this@MainActivity)
+                        }
+                        .setNegativeButton("Cancel") { _, _ ->
+                            pendingInstallApk = null
+                            AppUpdater.cleanupOldApks(this@MainActivity)
+                        }
+                        .show()
+                }
+            }.onFailure { err ->
+                dialog.dismiss()
+                AppUpdater.cleanupOldApks(this@MainActivity)
+                Toast.makeText(
+                    this@MainActivity,
+                    "Update failed: ${err.localizedMessage ?: "canceled"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 }

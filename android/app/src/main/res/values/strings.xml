@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">StreamFlix</string>
-    <string name="subtitle_mobile">Live IPTV • v2.7.0</string>
+    <string name="subtitle_mobile">Live IPTV • v2.8.0</string>
     <string name="tab_channels">Channels</string>
     <string name="tab_favorites">Favorites</string>
     <string name="tab_recent">Recent</string>
