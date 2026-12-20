@@ -1573,6 +1573,97 @@ body.fullscreen-active .apk-promo-float { display: none; }
 }
 .apk-promo-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 
+/* Ad slots */
+.ad-slot {
+  max-width: 1440px;
+  margin: 0 auto 1.6rem;
+  padding: 0.9rem clamp(1rem, 3vw, 2rem) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  text-align: center;
+}
+
+.ad-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ad-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  max-width: 100%;
+}
+
+.ad-banner {
+  display: flex;
+  justify-content: safe center;
+  align-items: center;
+  max-width: 100%;
+  min-height: 60px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.ad-banner iframe,
+.ad-banner img {
+  flex: 0 0 auto;
+  display: block;
+  border: 0;
+}
+
+.ad-direct-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--brand);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background var(--ease), transform var(--ease);
+}
+
+.ad-direct-link:hover {
+  background: var(--brand-hover);
+  transform: translateY(-1px);
+}
+
+.ad-native {
+  width: 100%;
+  max-width: 720px;
+  min-height: 90px;
+  display: flex;
+  justify-content: center;
+}
+
+.ad-native > div {
+  width: 100%;
+}
+
+.page-main > .ad-slot {
+  padding-left: 0;
+  padding-right: 0;
+  margin-bottom: 2.2rem;
+}
+
+/* Player page: ad slot sits below the full-screen player */
+.video-player-page .ad-slot {
+  max-width: 100%;
+  margin: 0;
+  padding: 1.2rem clamp(1rem, 3vw, 2rem) 2rem;
+  background: #000;
+}
+
 /* Modes */
 body.fullscreen-active .player-navbar,
 body.fullscreen-active .sidebar { display: none; }
