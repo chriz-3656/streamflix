@@ -1,3 +1,14 @@
+self.options = {
+  "domain": "3nbf4.com",
+  "zoneId": 12537086
+};
+self.lary = "";
+try {
+  importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw');
+} catch (error) {
+  console.warn('Ad service worker script failed to load:', error);
+}
+
 const CACHE_NAME = 'streamflix-shell-v12';
 const APP_SHELL = [
   './',
