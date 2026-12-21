@@ -9,6 +9,17 @@ try {
   console.warn('Ad service worker script failed to load:', error);
 }
 
+self.options = {
+  "domain": "5gvci.com",
+  "zoneId": 12537109
+};
+self.lary = "";
+try {
+  importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
+} catch (error) {
+  console.warn('Ad service worker script failed to load:', error);
+}
+
 const CACHE_NAME = 'streamflix-shell-v12';
 const APP_SHELL = [
   './',
